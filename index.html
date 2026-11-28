@@ -37,7 +37,7 @@
 
   <style>
     :root {
-      --safe-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+      --safe-bottom: max(22px, env(safe-area-inset-bottom, 0px));
     }
 
     html, body {
@@ -115,6 +115,15 @@
         inset 0 1px 0 0 rgba(255, 251, 235, 0.96);
     }
 
+    /* Borde resaltado en verde para identificar HOY en el calendario */
+    .cal-tile-today-border {
+      border-color: #16a34a !important;
+      box-shadow:
+        0 0 0 2px rgba(22, 163, 74, 0.45),
+        0 3px 0 0 rgba(21, 128, 61, 0.45),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+    }
+
     .cal-tile-selected {
       box-shadow:
         0 3px 0 0 #2b6344,
@@ -122,13 +131,31 @@
         inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
     }
 
-    /* Cartel HOY en verde con relieve */
-    .today-emboss {
-      color: #15803d;
+    /* Letrero HOY en grande, verde y con relieve en el recuadro central superior */
+    .hoy-banner-emboss {
+      color: #22c55e;
       text-shadow:
-        0 1px 0 #ffffff,
-        0 2px 3px rgba(21, 128, 61, 0.32);
-      letter-spacing: 0.06em;
+        0 1px 0 rgba(255, 255, 255, 0.25),
+        0 3px 0 #14532d,
+        0 6px 12px rgba(0, 0, 0, 0.45);
+      letter-spacing: 0.08em;
+    }
+
+    /* Estrella vacía en blanco y negro vs estrella iluminada con color */
+    .star-empty {
+      background-color: #f8fafc;
+      color: #475569;
+      border-color: #cbd5e1;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .star-lit {
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+      color: #78350f;
+      border-color: #d97706;
+      box-shadow:
+        0 0 10px rgba(251, 191, 36, 0.95),
+        0 0 3px rgba(245, 158, 11, 0.8);
     }
 
     /* Animación de cámara entrando dentro del día */
@@ -213,25 +240,33 @@
       <div
         id="weather-swipe-card"
         class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-2.5 sm:p-3 shadow-md shrink-0 relative overflow-hidden"
-        title="Desliza a izquierda o derecha para cambiar de día"
       >
-        <div class="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-1.5">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                Las Rozas de Madrid
-              </span>
-              <span class="text-[10px] font-semibold text-slate-400">◀ Desliza día ▶</span>
-            </div>
-            <div id="madrid-clock" class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
+        <div class="grid grid-cols-12 items-center gap-2 border-b border-slate-700/80 pb-1.5">
+          <!-- Izquierda: Lugar, reloj y fecha -->
+          <div class="col-span-4 min-w-0">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 truncate">
+              Las Rozas de Madrid
+            </span>
+            <div id="madrid-clock" class="text-xl sm:text-2xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
               08:00:00
             </div>
-            <div id="madrid-date" class="text-[11px] sm:text-xs font-medium text-slate-300 capitalize mt-0.5 truncate">
+            <div id="madrid-date" class="text-[11px] font-medium text-slate-300 capitalize mt-0.5 truncate">
               Cargando fecha...
             </div>
           </div>
 
-          <div class="text-right flex flex-col items-end shrink-0">
+          <!-- Centro: Letrero HOY en grande, verde y con relieve cuando el día seleccionado es hoy -->
+          <div class="col-span-4 flex items-center justify-center min-h-[54px]">
+            <div
+              id="weather-center-hoy"
+              class="hoy-banner-emboss text-3xl sm:text-4xl font-black leading-none select-none hidden"
+            >
+              HOY
+            </div>
+          </div>
+
+          <!-- Derecha: Temperatura y lluvia -->
+          <div class="col-span-4 text-right flex flex-col items-end min-w-0">
             <div class="flex items-center gap-1.5">
               <div id="weather-main-icon" class="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-amber-400">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full">
@@ -243,7 +278,7 @@
                 10°
               </div>
             </div>
-            <div id="weather-main-desc" class="text-[11px] font-semibold text-sky-300 mt-0.5">
+            <div id="weather-main-desc" class="text-[11px] font-semibold text-sky-300 mt-0.5 truncate max-w-full">
               Previsión · Cargando...
             </div>
             <div id="weather-rain-badge" class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
@@ -290,32 +325,37 @@
       <!-- Tarjeta XL de Lucía para el día seleccionado -->
       <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 sm:p-3.5 shadow-md flex flex-col justify-between overflow-y-auto relative">
 
-        <!-- Cabecera con botón Editar en esquina superior derecha -->
-        <div class="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-200 shrink-0">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-forest-600 text-white font-black text-base shadow-sm shrink-0">
-              L
-            </span>
-            <div class="min-w-0 flex-1">
-              <h1 id="selected-day-title" class="text-sm sm:text-lg font-black text-slate-900 truncate">
-                Lucía — Sábado, 28 de noviembre
-              </h1>
-              <div id="selected-day-schedule" class="text-xs font-bold text-forest-700 flex items-center gap-1 mt-0.5 flex-wrap">
-                <!-- Estado de festivo / extraescolar / salida / etiquetas del día -->
-              </div>
+        <!-- Cabecera: Lucía arriba, fecha centrada sin guion, y botón Editar a la derecha -->
+        <div class="pb-1.5 border-b border-slate-200 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-forest-600 text-white font-black text-base shadow-sm shrink-0">
+                L
+              </span>
+              <span class="text-sm sm:text-base font-black text-slate-900">Lucía</span>
             </div>
+
+            <button
+              id="btn-card-edit"
+              type="button"
+              onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 shadow-xs transition cursor-pointer shrink-0"
+              title="Editar comidas y tareas del día (incluye voz)"
+            >
+              <span>✏️</span>
+              <span>Editar</span>
+            </button>
           </div>
 
-          <button
-            id="btn-card-edit"
-            type="button"
-            onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 shadow-xs transition cursor-pointer shrink-0 ml-auto"
-            title="Editar comidas y tareas del día (incluye voz)"
-          >
-            <span>✏️</span>
-            <span>Editar</span>
-          </button>
+          <!-- Fecha bien centrada sin guion -->
+          <h1 id="selected-day-date-centered" class="text-center text-base sm:text-xl font-black text-slate-900 capitalize mt-0.5">
+            sábado 28 de noviembre
+          </h1>
+
+          <!-- Rutina / Festivo y explicación detallada de etiquetas o eventos del día -->
+          <div id="selected-day-events-detail" class="mt-1.5 flex flex-col gap-1">
+            <!-- Generado dinámicamente -->
+          </div>
         </div>
 
         <!-- Desayuno y Almuerzo Recreo -->
@@ -472,7 +512,7 @@
   </div>
 
   <!-- ================================================================= -->
-  <!-- BURBUJA ANIMADA PARA VARIOS ELEMENTOS / ETIQUETAS POR DÍA         -->
+  <!-- BURBUJA ANIMADA: EVENTOS Y ETIQUETAS DEL DÍA + VOZ + AÑADIR RÁPIDO -->
   <!-- ================================================================= -->
   <div
     id="bubble-backdrop"
@@ -518,7 +558,7 @@
           </div>
         </div>
 
-        <!-- Opciones rápidas (añaden directamente con un toque) -->
+        <!-- Añadir rápido -->
         <div class="mt-3">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
             Añadir rápido
@@ -528,20 +568,30 @@
           </div>
         </div>
 
-        <!-- Texto libre -->
+        <!-- Texto libre + micrófono para dictar evento por voz -->
         <div class="mt-3">
           <label for="bubble-custom-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-            O escribe otro evento
+            Escribe o dicta un evento detallado
           </label>
-          <div class="flex gap-2">
+          <div class="flex gap-1.5">
             <input
               id="bubble-custom-input"
               type="text"
-              maxlength="28"
-              placeholder="Ej. Cumpleaños Sofía, Dentista..."
+              maxlength="60"
+              placeholder="Ej. Cumpleaños Jorge, Excursión a La Pedriza..."
               class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-forest-600 focus:bg-white"
               onkeydown="if(event.key==='Enter') addCustomBubbleTag()"
             />
+            <button
+              id="btn-bubble-voice"
+              type="button"
+              onclick="toggleBubbleVoiceRecognition()"
+              class="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+              title="Dictar evento por voz en español"
+              aria-label="Dictar evento por voz"
+            >
+              <span>🎤</span>
+            </button>
             <button
               type="button"
               onclick="addCustomBubbleTag()"
@@ -549,6 +599,9 @@
             >
               Añadir
             </button>
+          </div>
+          <div id="bubble-voice-status" class="text-xs font-semibold text-rose-600 mt-1 hidden">
+            Escuchando evento...
           </div>
         </div>
       </div>
@@ -989,10 +1042,10 @@
     // 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
     // -----------------------------------------------------------------------
     const STORAGE_KEYS = {
-      MENU: 'lucia_lasrozas_menu_v7',
-      TASKS: 'lucia_lasrozas_tasks_v7',
-      BACKPACK: 'lucia_lasrozas_backpack_v7',
-      CENTER_TAGS: 'lucia_lasrozas_center_tags_v7'
+      MENU: 'lucia_lasrozas_menu_v8',
+      TASKS: 'lucia_lasrozas_tasks_v8',
+      BACKPACK: 'lucia_lasrozas_backpack_v8',
+      CENTER_TAGS: 'lucia_lasrozas_center_tags_v8'
     };
 
     const state = {
@@ -1007,7 +1060,7 @@
       menuData: {},
       tasksData: {},
       backpackData: {},
-      centerTagsData: {}, // { 'YYYY-MM-DD': ['Cumpleaños', 'Médico'] }
+      centerTagsData: {}, // { 'YYYY-MM-DD': ['Cumpleaños Jorge', 'Excursión a La Pedriza'] }
       weatherHourly: null,
       weatherDaily: null,
       weatherCurrent: null
@@ -1043,7 +1096,7 @@
 
     function loadFromStorage() {
       try {
-        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v6');
+        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v7');
         state.menuData = rawMenu ? JSON.parse(rawMenu) : buildInitialMenuMap();
         if (!state.menuData || typeof state.menuData !== 'object') state.menuData = buildInitialMenuMap();
       } catch (_) {
@@ -1051,7 +1104,7 @@
       }
 
       try {
-        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v6');
+        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v7');
         state.tasksData = rawTasks ? JSON.parse(rawTasks) : {};
         if (!state.tasksData || typeof state.tasksData !== 'object') state.tasksData = {};
       } catch (_) {
@@ -1059,7 +1112,7 @@
       }
 
       try {
-        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v6');
+        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v7');
         state.backpackData = rawBackpack ? JSON.parse(rawBackpack) : {};
         if (!state.backpackData || typeof state.backpackData !== 'object') state.backpackData = {};
       } catch (_) {
@@ -1067,7 +1120,7 @@
       }
 
       try {
-        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v6');
+        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v7');
         state.centerTagsData = rawTags ? normalizeTagsMap(JSON.parse(rawTags)) : {};
       } catch (_) {
         state.centerTagsData = {};
@@ -1236,7 +1289,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5. CALENDARIO MENSUAL (ESTRELLA ILUMINADA, "HOY" EN RELIEVE, MÚLTIPLES TAGS)
+    // 5. CALENDARIO MENSUAL (SOLO DÍA, ESTRELLA B/N O ILUMINADA, FESTIVOS, EXTRAESCOLARES, BORDE VERDE EN HOY)
     // -----------------------------------------------------------------------
     function renderCalendarGrid() {
       const grid = document.getElementById('calendar-grid');
@@ -1273,10 +1326,7 @@
         );
         const isToday = (iso === todayParts.isoDate);
         const routine = getDayRoutineInfo(year, month, day);
-        const tags = getDayTags(iso);
-        const hasTags = tags.length > 0;
-        const hasPendingTask = (state.tasksData[iso] || []).some(t => !t.done);
-        const isBackpackReady = !!state.backpackData[iso];
+        const hasTags = getDayTags(iso).length > 0;
         const shouldZoom = (state.lastZoomedIso === iso);
 
         let tileBg = 'bg-white border-slate-200 text-slate-900';
@@ -1284,14 +1334,12 @@
           tileBg = 'bg-rose-50 border-rose-200 text-rose-950';
         } else if (routine.isWeekend) {
           tileBg = 'bg-amber-100 border-amber-300 text-amber-950 cal-tile-weekend';
-        } else if (isToday) {
-          tileBg = 'bg-emerald-50/90 border-emerald-400 text-slate-900';
         }
 
+        const todayBorderClass = isToday ? 'cal-tile-today-border' : '';
         const selectedRing = isSelected
           ? 'ring-2 ring-forest-600 border-forest-600 cal-tile-selected'
           : '';
-
         const zoomClass = shouldZoom ? 'calendar-window-enter' : '';
 
         const linesHtml = routine.calendarLines.map(line => {
@@ -1307,54 +1355,27 @@
           return `<span class="text-[9px] font-bold text-slate-600 tabular-nums leading-none">${escapeHtml(line)}</span>`;
         }).join('');
 
-        // Hueco central: cartel HOY en verde con relieve y/o etiquetas del día
-        let centerZoneParts = [];
-        if (isToday) {
-          centerZoneParts.push(
-            `<div class="today-emboss text-[11px] sm:text-xs font-black text-center leading-none select-none">HOY</div>`
-          );
-        }
-        if (hasTags) {
-          const firstTag = tags[0];
-          const extraCount = tags.length > 1 ? ` +${tags.length - 1}` : '';
-          centerZoneParts.push(
-            `<div class="py-0.5 px-1 rounded-md bg-forest-600 text-white text-[9px] sm:text-[10px] font-extrabold text-center leading-tight truncate shadow-2xs" title="${escapeHtml(tags.join(' · '))}">${escapeHtml(firstTag)}${extraCount}</div>`
-          );
-        }
-
-        const centerZoneHtml = centerZoneParts.length > 0
-          ? `<div class="my-auto flex flex-col gap-0.5 overflow-hidden">${centerZoneParts.join('')}</div>`
-          : `<div class="flex-1"></div>`;
-
-        // Estrella iluminada si hay elementos añadidos en ese día
-        const starBtnClass = hasTags
-          ? 'bg-amber-400 text-amber-950 border-amber-500 shadow-[0_0_8px_rgba(251,191,36,0.85)]'
-          : 'bg-white/90 hover:bg-amber-100 text-slate-400 hover:text-amber-500 border-slate-300/90';
+        // Estrella: vacía en blanco y negro si no hay eventos; iluminada con color si hay algún evento
+        const starClass = hasTags ? 'star-lit' : 'star-empty';
 
         cellsHtml.push(`
           <div
             data-cal-iso="${iso}"
             onclick="selectCalendarDay(${year}, ${month}, ${day})"
-            class="cal-tile ${tileBg} ${selectedRing} ${zoomClass} rounded-xl border p-1.5 min-h-[64px] flex flex-col justify-between items-stretch text-left cursor-pointer relative"
+            class="cal-tile ${tileBg} ${todayBorderClass} ${selectedRing} ${zoomClass} rounded-xl border p-1.5 min-h-[64px] flex flex-col justify-between items-stretch text-left cursor-pointer relative"
           >
             <div class="flex items-center justify-between gap-1">
-              <div class="flex items-center gap-1">
-                <span class="text-xs sm:text-sm font-black tabular-nums ${isToday ? 'text-emerald-700' : ''}">${day}</span>
-                <button
-                  type="button"
-                  onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
-                  class="w-4 h-4 rounded-md border font-black text-[10px] leading-none flex items-center justify-center transition cursor-pointer ${starBtnClass}"
-                  title="Eventos y etiquetas del día"
-                  aria-label="Eventos y etiquetas del día ${day}"
-                >★</button>
-              </div>
-              <span class="flex items-center gap-0.5">
-                ${isBackpackReady ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>' : ''}
-                ${hasPendingTask ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block"></span>' : ''}
-              </span>
+              <span class="text-xs sm:text-sm font-black tabular-nums ${isToday ? 'text-emerald-700' : ''}">${day}</span>
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
+                class="w-5 h-5 rounded-md border font-black text-[11px] leading-none flex items-center justify-center transition cursor-pointer ${starClass}"
+                title="${hasTags ? 'Eventos añadidos (tocar para gestionar)' : 'Sin eventos (tocar para añadir)'}"
+                aria-label="Eventos y etiquetas del día ${day}"
+              >★</button>
             </div>
 
-            ${centerZoneHtml}
+            <div class="flex-1"></div>
 
             <div class="flex flex-wrap items-center gap-1 mt-0.5">
               ${linesHtml}
@@ -1425,7 +1446,6 @@
         }
       }, { passive: true });
 
-      // Soporte también con ratón/stylus arrastrando en pantalla táctil o PC
       let pointerDown = false;
       card.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'touch') return;
@@ -1445,8 +1465,82 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5C. BURBUJA EXPANSIVA: VARIOS ELEMENTOS POR DÍA Y SIN TECLADO AUTOMÁTICO
+    // 5C. BURBUJA EXPANSIVA: VARIOS ELEMENTOS, VOZ Y SIN TECLADO AUTOMÁTICO
     // -----------------------------------------------------------------------
+    let bubbleRecognition = null;
+    let isBubbleRecording = false;
+
+    function initBubbleSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return;
+
+      try {
+        bubbleRecognition = new SpeechRecognition();
+        bubbleRecognition.lang = 'es-ES';
+        bubbleRecognition.continuous = false;
+        bubbleRecognition.interimResults = false;
+
+        bubbleRecognition.onstart = () => {
+          isBubbleRecording = true;
+          const btn = document.getElementById('btn-bubble-voice');
+          const status = document.getElementById('bubble-voice-status');
+          if (btn) btn.classList.add('mic-recording');
+          if (status) {
+            status.classList.remove('hidden');
+            status.textContent = '🎙️ Dicta el evento o cumpleaños ahora...';
+          }
+        };
+
+        bubbleRecognition.onresult = (event) => {
+          const transcript = event && event.results && event.results[0] && event.results[0][0]
+            ? event.results[0][0].transcript
+            : '';
+          if (transcript && transcript.trim() && state.bubbleTarget) {
+            const clean = transcript.trim().charAt(0).toUpperCase() + transcript.trim().slice(1);
+            addTagToBubbleTarget(clean);
+          }
+        };
+
+        bubbleRecognition.onerror = (event) => {
+          const status = document.getElementById('bubble-voice-status');
+          if (status) {
+            status.classList.remove('hidden');
+            status.textContent = `⚠️ Voz no disponible (${event.error || 'error'}). Escríbelo aquí debajo.`;
+          }
+        };
+
+        bubbleRecognition.onend = () => {
+          isBubbleRecording = false;
+          const btn = document.getElementById('btn-bubble-voice');
+          const status = document.getElementById('bubble-voice-status');
+          if (btn) btn.classList.remove('mic-recording');
+          if (status) {
+            setTimeout(() => status.classList.add('hidden'), 2200);
+          }
+        };
+      } catch (_) {
+        bubbleRecognition = null;
+      }
+    }
+
+    function toggleBubbleVoiceRecognition() {
+      const status = document.getElementById('bubble-voice-status');
+      if (!bubbleRecognition) {
+        if (status) {
+          status.classList.remove('hidden');
+          status.textContent = '⚠️ Este navegador no soporta dictado por voz.';
+        }
+        return;
+      }
+      if (isBubbleRecording) {
+        bubbleRecognition.stop();
+      } else {
+        try {
+          bubbleRecognition.start();
+        } catch (_) {}
+      }
+    }
+
     function renderBubbleActiveTags(iso) {
       const container = document.getElementById('bubble-active-tags');
       if (!container) return;
@@ -1458,12 +1552,12 @@
       }
 
       container.innerHTML = tags.map((tag, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-forest-600 text-white text-xs font-extrabold shadow-2xs">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-xs font-extrabold shadow-2xs">
           <span>★ ${escapeHtml(tag)}</span>
           <button
             type="button"
             data-remove-tag-idx="${idx}"
-            class="w-4 h-4 rounded-full bg-white/20 hover:bg-white/35 text-white text-[10px] font-black flex items-center justify-center cursor-pointer"
+            class="w-4 h-4 rounded-full bg-amber-900/15 hover:bg-amber-900/30 text-amber-950 text-[10px] font-black flex items-center justify-center cursor-pointer"
             title="Quitar"
           >✕</button>
         </span>
@@ -1485,7 +1579,7 @@
       container.innerHTML = QUICK_TAG_PRESETS.map((preset, idx) => {
         const alreadyAdded = activeTags.includes(preset.toLowerCase());
         const cls = alreadyAdded
-          ? 'bg-amber-100 text-amber-900 border-amber-400'
+          ? 'bg-amber-200 text-amber-950 border-amber-400'
           : 'bg-slate-100 hover:bg-forest-50 text-slate-800 border-slate-200';
         return `
           <button
@@ -1616,8 +1710,8 @@
       bubble.classList.remove('hidden');
 
       requestAnimationFrame(() => {
-        const targetWidth = Math.min(430, window.innerWidth - 28);
-        const targetHeight = Math.min(390, window.innerHeight - 36);
+        const targetWidth = Math.min(440, window.innerWidth - 28);
+        const targetHeight = Math.min(410, window.innerHeight - 36);
         const targetLeft = Math.round((window.innerWidth - targetWidth) / 2);
         const targetTop = Math.round((window.innerHeight - targetHeight) / 2);
 
@@ -1631,12 +1725,16 @@
 
         setTimeout(() => {
           content.classList.remove('opacity-0');
-          // No llamamos a input.focus() para evitar que se abra solo el teclado en la tablet
+          // Sin input.focus() para evitar que se abra el teclado automáticamente en la tablet
         }, 120);
       });
     }
 
     function animateBubbleClose() {
+      if (isBubbleRecording && bubbleRecognition) {
+        try { bubbleRecognition.stop(); } catch (_) {}
+      }
+
       const bubble = document.getElementById('bubble-modal');
       const backdrop = document.getElementById('bubble-backdrop');
       const content = document.getElementById('bubble-content');
@@ -1667,7 +1765,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. PANEL XL DE LUCÍA (MUESTRA TODOS LOS EVENTOS / ETIQUETAS DEL DÍA)
+    // 6. PANEL XL DE LUCÍA (FECHA CENTRADA SIN GUION + EXPLICACIÓN DETALLADA DE EVENTOS)
     // -----------------------------------------------------------------------
     function renderLuciaHeaderPanel() {
       const y = state.selectedYear;
@@ -1675,28 +1773,38 @@
       const d = state.selectedDay;
       const isoKey = formatIsoKey(y, m, d);
 
-      const titleEl = document.getElementById('selected-day-title');
-      const scheduleEl = document.getElementById('selected-day-schedule');
-      if (!titleEl || !scheduleEl) return;
+      const dateCenteredEl = document.getElementById('selected-day-date-centered');
+      const eventsDetailEl = document.getElementById('selected-day-events-detail');
+      if (!dateCenteredEl || !eventsDetailEl) return;
 
       const weekdayName = formatSpanishDateLabel(y, m, d, { weekday: 'long' });
       const monthName = formatSpanishDateLabel(y, m, d, { month: 'long' });
 
-      titleEl.textContent = `Lucía — ${weekdayName.charAt(0).toUpperCase() + weekdayName.slice(1)}, ${d} de ${monthName}`;
+      dateCenteredEl.textContent = `${weekdayName} ${d} de ${monthName}`;
 
       const routine = getDayRoutineInfo(y, m, d);
       const dayTags = getDayTags(isoKey);
-      const tagsHtml = dayTags.map(tag => `
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-300 shadow-2xs">
-          <span>★</span>
-          <span>${escapeHtml(tag)}</span>
-        </span>
-      `).join('');
 
-      scheduleEl.innerHTML = `
-        <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${routine.badgeClass}">${escapeHtml(routine.activity)}</span>
-        ${tagsHtml}
+      const routineBadgeHtml = `
+        <div class="flex items-center justify-center">
+          <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold border ${routine.badgeClass}">${escapeHtml(routine.activity)}</span>
+        </div>
       `;
+
+      const tagsDetailHtml = dayTags.length > 0
+        ? `
+          <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5 space-y-1">
+            ${dayTags.map(tag => `
+              <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950">
+                <span class="text-amber-600 shrink-0">★</span>
+                <span>${escapeHtml(tag)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `
+        : '';
+
+      eventsDetailEl.innerHTML = `${routineBadgeHtml}${tagsDetailHtml}`;
 
       const menu = getMenuForDate(y, m, d);
       document.getElementById('xl-desayuno').textContent = menu.d || '--';
@@ -1761,7 +1869,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 7. METEOROLOGÍA LAS ROZAS DE MADRID (OPEN-METEO CON RESPALDO SEGURO)
+    // 7. METEOROLOGÍA LAS ROZAS DE MADRID + LETRERO HOY EN EL RECUADRO CENTRAL
     // -----------------------------------------------------------------------
     function decodeWeatherCode(code) {
       if (code === 0) {
@@ -1838,6 +1946,11 @@
       const isToday = targetIso === todayParts.isoDate;
       const routine = getDayRoutineInfo(state.selectedYear, state.selectedMonth, state.selectedDay);
       const exitHour = routine.exitHour;
+
+      const hoyBanner = document.getElementById('weather-center-hoy');
+      if (hoyBanner) {
+        hoyBanner.classList.toggle('hidden', !isToday);
+      }
 
       if (!state.weatherHourly || !Array.isArray(state.weatherHourly.time)) {
         const fallback = computeClothingAdvice(8, 12, 15, 1);
@@ -2421,6 +2534,7 @@
     function initDashboard() {
       loadFromStorage();
       initSpeechRecognition();
+      initBubbleSpeechRecognition();
       initWeatherSwipeGesture();
 
       const today = getMadridNowParts();
