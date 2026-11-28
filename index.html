@@ -37,7 +37,7 @@
 
   <style>
     :root {
-      --safe-bottom: max(22px, env(safe-area-inset-bottom, 0px));
+      --safe-bottom: max(10px, env(safe-area-inset-bottom, 0px));
     }
 
     html, body {
@@ -50,10 +50,10 @@
 
     body {
       min-height: 100dvh;
-      padding-top: max(6px, env(safe-area-inset-top, 0px));
+      padding-top: max(4px, env(safe-area-inset-top, 0px));
       padding-bottom: var(--safe-bottom);
-      padding-left: max(8px, env(safe-area-inset-left, 0px));
-      padding-right: max(8px, env(safe-area-inset-right, 0px));
+      padding-left: max(6px, env(safe-area-inset-left, 0px));
+      padding-right: max(6px, env(safe-area-inset-right, 0px));
     }
 
     @media (min-width: 1024px) {
@@ -237,18 +237,18 @@
 </head>
 <body class="flex flex-col select-none">
 
-  <!-- Contenedor principal 50/50 en apaisado con margen inferior seguro para barra de sistema -->
-  <div class="max-w-[1800px] w-full mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 pb-1">
+  <!-- Contenedor principal 50/50 en apaisado ajustado a los bordes -->
+  <div class="max-w-[1840px] w-full mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2">
 
     <!-- ================================================================= -->
     <!-- COLUMNA IZQUIERDA (50%): METEO LAS ROZAS (DESLIZABLE) + LUCÍA     -->
     <!-- ================================================================= -->
-    <section class="lg:col-span-6 flex flex-col gap-2 min-h-0">
+    <section class="lg:col-span-6 flex flex-col gap-1.5 min-h-0">
 
       <!-- Cabecera meteorológica deslizable horizontalmente para cambiar de día -->
       <div
         id="weather-swipe-card"
-        class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-2.5 sm:p-3 shadow-md shrink-0 relative overflow-hidden"
+        class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-2 sm:p-2.5 shadow-md shrink-0 relative overflow-hidden"
       >
         <div class="grid grid-cols-12 items-center gap-2 border-b border-slate-700/80 pb-1.5">
           <!-- Izquierda: Lugar, reloj y fecha -->
@@ -265,7 +265,7 @@
           </div>
 
           <!-- Centro: Letrero HOY en grande, verde y con relieve cuando el día seleccionado es hoy -->
-          <div class="col-span-4 flex items-center justify-center min-h-[52px]">
+          <div class="col-span-4 flex items-center justify-center min-h-[50px]">
             <div
               id="weather-center-hoy"
               class="hoy-banner-emboss text-3xl sm:text-4xl font-black leading-none select-none hidden"
@@ -331,11 +331,11 @@
         </div>
       </div>
 
-      <!-- Tarjeta XL de Lucía para el día seleccionado -->
-      <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 sm:p-3 shadow-md flex flex-col justify-between overflow-y-auto relative">
+      <!-- Tarjeta XL de Lucía para el día seleccionado: flujo natural con scroll limpio para que Tareas y Notas nunca se corten -->
+      <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 shadow-md flex flex-col gap-1.5 overflow-y-auto relative">
 
         <!-- Fila superior: Lucía + Fecha + estado en pequeñito al mismo nivel + botón Editar -->
-        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 shrink-0">
+        <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-200 shrink-0">
           <div class="flex items-center gap-2 min-w-0 flex-wrap">
             <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-forest-600 text-white font-black text-sm shadow-sm shrink-0">
               L
@@ -362,7 +362,7 @@
         </div>
 
         <!-- Desayuno y Almuerzo Recreo (en grande y con Mochila) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-1.5 shrink-0">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
           <div class="bg-amber-50/75 rounded-xl p-2 border border-amber-200/90 flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/75 px-2 py-0.5 rounded-full">
@@ -395,7 +395,7 @@
         </div>
 
         <!-- Comida del cole/casa, Merienda y Cena -->
-        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200 grid grid-cols-3 gap-2 text-xs my-1 shrink-0">
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200 grid grid-cols-3 gap-2 text-xs shrink-0">
           <div class="border-r border-slate-200 pr-2">
             <div class="font-extrabold text-slate-500 uppercase text-[10px] tracking-wider">🍽️ Comida</div>
             <div id="xl-cole" class="font-semibold text-slate-800 mt-0.5 leading-snug">--</div>
@@ -410,26 +410,25 @@
           </div>
         </div>
 
-        <!-- Debajo: Eventos / Etiquetas detalladas y Tareas y Notas -->
-        <div class="space-y-1.5 mt-1 flex-1 min-h-0 flex flex-col justify-between">
-          <div id="selected-day-events-detail" class="space-y-1 shrink-0">
-            <!-- Eventos / etiquetas detallados -->
-          </div>
+        <!-- Eventos / Etiquetas detalladas -->
+        <div id="selected-day-events-detail" class="space-y-1 shrink-0">
+          <!-- Eventos / etiquetas detallados -->
+        </div>
 
-          <div class="bg-forest-50/70 rounded-xl p-2 border border-forest-200/80 flex-1 min-h-[52px] flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas y Notas</span>
-              <button
-                type="button"
-                onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-                class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
-              >
-                + Añadir tarea
-              </button>
-            </div>
-            <div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-20 text-xs">
-              <!-- Tareas dinámicas -->
-            </div>
+        <!-- Tareas y Notas: nunca se recortan al hacer scroll -->
+        <div class="bg-forest-50/70 rounded-xl p-2 border border-forest-200/80 shrink-0">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas y Notas</span>
+            <button
+              type="button"
+              onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+              class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
+            >
+              + Añadir tarea
+            </button>
+          </div>
+          <div id="xl-tasks-list" class="space-y-1 text-xs">
+            <!-- Tareas dinámicas -->
           </div>
         </div>
 
@@ -441,7 +440,7 @@
     <!-- ================================================================= -->
     <section
       id="calendar-swipe-zone"
-      class="lg:col-span-6 bg-white rounded-2xl p-2 sm:p-3 shadow-md border border-slate-200 flex flex-col min-h-0"
+      class="lg:col-span-6 bg-white rounded-2xl p-2 sm:p-2.5 shadow-md border border-slate-200 flex flex-col min-h-0"
     >
 
       <!-- Barra superior del calendario, adjuntar menú y copia de seguridad -->
@@ -1054,10 +1053,10 @@
     // 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
     // -----------------------------------------------------------------------
     const STORAGE_KEYS = {
-      MENU: 'lucia_lasrozas_menu_v9',
-      TASKS: 'lucia_lasrozas_tasks_v9',
-      BACKPACK: 'lucia_lasrozas_backpack_v9',
-      CENTER_TAGS: 'lucia_lasrozas_center_tags_v9'
+      MENU: 'lucia_lasrozas_menu_v10',
+      TASKS: 'lucia_lasrozas_tasks_v10',
+      BACKPACK: 'lucia_lasrozas_backpack_v10',
+      CENTER_TAGS: 'lucia_lasrozas_center_tags_v10'
     };
 
     const state = {
@@ -1108,7 +1107,7 @@
 
     function loadFromStorage() {
       try {
-        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v8');
+        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v9');
         state.menuData = rawMenu ? JSON.parse(rawMenu) : buildInitialMenuMap();
         if (!state.menuData || typeof state.menuData !== 'object') state.menuData = buildInitialMenuMap();
       } catch (_) {
@@ -1116,7 +1115,7 @@
       }
 
       try {
-        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v8');
+        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v9');
         state.tasksData = rawTasks ? JSON.parse(rawTasks) : {};
         if (!state.tasksData || typeof state.tasksData !== 'object') state.tasksData = {};
       } catch (_) {
@@ -1124,7 +1123,7 @@
       }
 
       try {
-        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v8');
+        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v9');
         state.backpackData = rawBackpack ? JSON.parse(rawBackpack) : {};
         if (!state.backpackData || typeof state.backpackData !== 'object') state.backpackData = {};
       } catch (_) {
@@ -1132,7 +1131,7 @@
       }
 
       try {
-        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v8');
+        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v9');
         state.centerTagsData = rawTags ? normalizeTagsMap(JSON.parse(rawTags)) : {};
       } catch (_) {
         state.centerTagsData = {};
@@ -1784,7 +1783,6 @@
 
         setTimeout(() => {
           content.classList.remove('opacity-0');
-          // Sin input.focus() para no abrir el teclado automáticamente en la tablet
         }, 120);
       });
     }
@@ -1824,7 +1822,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. PANEL XL DE LUCÍA (FECHA ARRIBA CON LUCÍA + RUTINA PEQUEÑA + EVENTOS ABAJO)
+    // 6. PANEL XL DE LUCÍA (FECHA ARRIBA CON LUCÍA + RUTINA PEQUEÑA + EVENTOS Y TAREAS ABAJO)
     // -----------------------------------------------------------------------
     function renderLuciaHeaderPanel() {
       const y = state.selectedYear;
@@ -1890,7 +1888,7 @@
           <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-1 border border-forest-100">
             <button type="button" onclick="toggleTaskDone('${isoKey}', '${t.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer">
               <span class="text-xs shrink-0">${t.done ? '☑️' : '⬜'}</span>
-              <span class="${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'} truncate">${escapeHtml(t.text)}</span>
+              <span class="${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'} break-words">${escapeHtml(t.text)}</span>
             </button>
             <button type="button" onclick="deleteTask('${isoKey}', '${t.id}')" class="text-xs text-rose-500 hover:text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer shrink-0" title="Borrar tarea">
               ✕
