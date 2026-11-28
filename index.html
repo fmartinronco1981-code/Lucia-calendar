@@ -1,2307 +1,2136 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Panel Diario de Lucía · Las Rozas de Madrid</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PDF.js para extracción de texto en menús PDF -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- Fuente Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            forest: {
-              50: '#f2f7f4',
-              100: '#e0ede5',
-              200: '#c2dbcd',
-              600: '#2b6344',
-              700: '#224f36',
-              800: '#1c3f2c',
-            },
-          },
-        },
-      },
-    };
-  </script>
-
-  <style>
-    html, body {
-      min-height: 100dvh;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: #e2e8f0;
-      color: #0f172a;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .safe-viewport {
-      min-height: 100dvh;
-      padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
-      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-      padding-left: calc(0.5rem + env(safe-area-inset-left, 0px));
-      padding-right: calc(0.5rem + env(safe-area-inset-right, 0px));
-    }
-
-    @media (min-width: 640px) {
-      .safe-viewport {
-        padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-        padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
-        padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
-        padding-right: calc(0.75rem + env(safe-area-inset-right, 0px));
-      }
-    }
-
-    @media (min-width: 1024px) {
-      html, body {
-        height: 100dvh;
-      }
-      .safe-viewport {
-        height: 100dvh;
-      }
-    }
-
-    /* Scrollbars discretos */
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-
-    /* Relieve táctil tipo tecla para las celdas del calendario */
-    .cal-tile {
-      box-shadow:
-        0 2px 0 0 rgba(15, 23, 42, 0.13),
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-      transition:
-        transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 0.14s ease,
-        background-color 0.14s ease;
-    }
-
-    .cal-tile:active {
-      transform: translateY(2px) scale(0.98);
-      box-shadow:
-        0 1px 0 0 rgba(15, 23, 42, 0.14),
-        inset 0 2px 4px rgba(15, 23, 42, 0.08);
-    }
-
-    .cal-tile-weekend {
-      box-shadow:
-        0 2px 0 0 rgba(202, 138, 4, 0.35),
-        inset 0 1px 0 0 rgba(255, 251, 235, 0.95);
-    }
-
-    .cal-tile-selected {
-      box-shadow:
-        0 2px 0 0 #2b6344,
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
-    }
-
-    /* Animación de cámara entrando dentro del día */
-    #calendar-grid {
-      perspective: 1100px;
-    }
-
-    @keyframes windowCameraEnter {
-      0% {
-        opacity: 0.45;
-        transform: scale(0.92) translateZ(-70px);
-        box-shadow: inset 0 0 0 10px rgba(43, 99, 68, 0.24);
-      }
-      55% {
-        opacity: 1;
-        transform: scale(1.03) translateZ(26px);
-        box-shadow: inset 0 0 0 2px rgba(43, 99, 68, 0.14);
-      }
-      100% {
-        opacity: 1;
-        transform: scale(1) translateZ(0px);
-        box-shadow: none;
-      }
-    }
-
-    .calendar-window-enter {
-      animation: windowCameraEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      transform-style: preserve-3d;
-    }
-
-    /* Burbuja animada que nace desde el día y vuela al centro y de vuelta */
-    .bubble-modal-shell {
-      position: fixed;
-      z-index: 60;
-      border-radius: 28px;
-      background: #ffffff;
-      border: 2px solid #2b6344;
-      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
-      overflow: hidden;
-      transition:
-        left 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-        top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-        border-radius 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.2s ease,
-        transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    @keyframes pulse-mic {
-      0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
-      }
-      50% {
-        transform: scale(1.04);
-        box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
-      }
-    }
-
-    .mic-recording {
-      animation: pulse-mic 1.4s infinite;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Panel Diario de Lucía · Las Rozas de Madrid</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- PDF.js para extracción de texto en menús PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- Fuente Inter -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+​<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+},
+colors: {
+forest: {
+50: '#f2f7f4',
+100: '#e0ede5',
+200: '#c2dbcd',
+600: '#2b6344',
+700: '#224f36',
+800: '#1c3f2c',
+},
+},
+},
+},
+};
+</script>
+​<style>
+html, body {
+min-height: 100dvh;
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+background-color: #e2e8f0;
+color: #0f172a;
+-webkit-tap-highlight-color: transparent;
+}
+​.safe-viewport {
+min-height: 100dvh;
+padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+padding-left: calc(0.5rem + env(safe-area-inset-left, 0px));
+padding-right: calc(0.5rem + env(safe-area-inset-right, 0px));
+}
+​@media (min-width: 640px) {
+.safe-viewport {
+padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
+padding-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+}
+}
+​@media (min-width: 1024px) {
+html, body {
+height: 100dvh;
+}
+.safe-viewport {
+height: 100dvh;
+}
+}
+​/* Scrollbars discretos */
+::-webkit-scrollbar {
+width: 5px;
+height: 5px;
+}
+::-webkit-scrollbar-track {
+background: transparent;
+}
+::-webkit-scrollbar-thumb {
+background: #cbd5e1;
+border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+background: #94a3b8;
+}
+​/* Relieve táctil tipo tecla para las celdas del calendario */
+.cal-tile {
+box-shadow:
+0 2px 0 0 rgba(15, 23, 42, 0.13),
+inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+transition:
+transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+border-color 0.14s ease,
+background-color 0.14s ease;
+}
+​.cal-tile:active {
+transform: translateY(2px) scale(0.98);
+box-shadow:
+0 1px 0 0 rgba(15, 23, 42, 0.14),
+inset 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+​.cal-tile-weekend {
+box-shadow:
+0 2px 0 0 rgba(202, 138, 4, 0.35),
+inset 0 1px 0 0 rgba(255, 251, 235, 0.95);
+}
+​.cal-tile-selected {
+box-shadow:
+0 2px 0 0 #2b6344,
+inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+}
+​/* Estrella iluminada cuando hay elementos en el día */
+.star-lit {
+background-color: #fef08a;
+color: #a16207;
+border-color: #eab308;
+box-shadow:
+0 0 8px rgba(250, 204, 21, 0.9),
+0 0 14px rgba(234, 179, 8, 0.55),
+inset 0 1px 0 rgba(255, 255, 255, 0.95);
+transform: scale(1.06);
+}
+​/* Letras verdes con relieve para HOY en el centro del día actual */
+.today-embossed-label {
+color: #15803d;
+letter-spacing: 0.14em;
+font-weight: 900;
+text-shadow:
+0 1px 0 rgba(255, 255, 255, 0.95),
+0 2px 3px rgba(21, 128, 61, 0.28);
+}
+​/* Panel superior deslizable horizontalmente para cambiar de día */
+.swipe-day-panel {
+touch-action: pan-y;
+transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+​/* Animación de cámara entrando dentro del día */
+#calendar-grid {
+perspective: 1100px;
+}
+​@keyframes windowCameraEnter {
+0% {
+opacity: 0.45;
+transform: scale(0.92) translateZ(-70px);
+box-shadow: inset 0 0 0 10px rgba(43, 99, 68, 0.24);
+}
+55% {
+opacity: 1;
+transform: scale(1.03) translateZ(26px);
+box-shadow: inset 0 0 0 2px rgba(43, 99, 68, 0.14);
+}
+100% {
+opacity: 1;
+transform: scale(1) translateZ(0px);
+box-shadow: none;
+}
+}
+​.calendar-window-enter {
+animation: windowCameraEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+transform-style: preserve-3d;
+}
+​/* Burbuja animada que nace desde el día y vuela al centro y de vuelta */
+.bubble-modal-shell {
+position: fixed;
+z-index: 60;
+border-radius: 28px;
+background: #ffffff;
+border: 2px solid #2b6344;
+box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+overflow: hidden;
+transition:
+left 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+height 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+border-radius 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+opacity 0.2s ease,
+transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+​@keyframes pulse-mic {
+0%, 100% {
+transform: scale(1);
+box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+}
+50% {
+transform: scale(1.04);
+box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+}
+}
+​.mic-recording {
+animation: pulse-mic 1.4s infinite;
+}
+</style>
 </head>
 <body class="select-none">
-
-  <div class="safe-viewport flex flex-col">
-    <!-- Contenedor principal 50/50 en apaisado -->
-    <div class="max-w-[1800px] w-full mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-
-      <!-- ================================================================= -->
-      <!-- COLUMNA IZQUIERDA (50%): METEO COMPACTA + FICHA DE LUCÍA         -->
-      <!-- ================================================================= -->
-      <section class="lg:col-span-6 flex flex-col gap-2 min-h-0">
-
-        <!-- Cabecera meteorológica optimizada y limpia -->
-        <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-2.5 sm:p-3 shadow-sm shrink-0">
-          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-700/70">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Las Rozas
-                </span>
-                <span id="madrid-date" class="text-xs font-medium text-slate-300 capitalize truncate">
-                  Cargando fecha...
-                </span>
-              </div>
-              <div id="madrid-clock" class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
-                08:00:00
-              </div>
-            </div>
-
-            <div class="text-right flex flex-col items-end shrink-0">
-              <div class="flex items-center gap-1.5">
-                <div id="weather-main-icon" class="w-8 h-8 flex items-center justify-center text-amber-400">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full">
-                    <circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity="0.25" />
-                    <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
-                  </svg>
-                </div>
-                <div id="weather-main-temp" class="text-2xl sm:text-3xl font-extrabold tabular-nums leading-none">
-                  10°
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 mt-1">
-                <span id="weather-main-desc" class="text-[11px] font-semibold text-sky-300">
-                  Cargando...
-                </span>
-                <span id="weather-rain-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
-                  💧 --%
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Franjas horarias clave del día -->
-          <div class="grid grid-cols-4 gap-1.5 my-1.5" id="weather-slots-container">
-            <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
-              <div class="text-[10px] font-bold text-slate-400">08:00</div>
-              <div class="text-xs sm:text-sm font-extrabold">--°</div>
-              <div class="text-[10px] text-sky-300">💧 --%</div>
-            </div>
-            <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
-              <div class="text-[10px] font-bold text-slate-400">09:00</div>
-              <div class="text-xs sm:text-sm font-extrabold">--°</div>
-              <div class="text-[10px] text-sky-300">💧 --%</div>
-            </div>
-            <div class="bg-slate-800/90 border border-amber-500/40 rounded-xl p-1 text-center">
-              <div class="text-[10px] font-bold text-amber-300">11:00 Recreo</div>
-              <div class="text-xs sm:text-sm font-extrabold">--°</div>
-              <div class="text-[10px] text-sky-300">💧 --%</div>
-            </div>
-            <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
-              <div class="text-[10px] font-bold text-slate-400">17:00 Salida</div>
-              <div class="text-xs sm:text-sm font-extrabold">--°</div>
-              <div class="text-[10px] text-sky-300">💧 --%</div>
-            </div>
-          </div>
-
-          <!-- Recomendación de ropa -->
-          <div class="bg-amber-400/15 border border-amber-400/30 rounded-xl px-2.5 py-1 flex items-center gap-2">
-            <span class="text-base shrink-0" id="clothing-emoji">🧥</span>
-            <div id="clothing-advice" class="text-[11px] sm:text-xs font-semibold text-white leading-snug">
-              Calculando recomendación...
-            </div>
-          </div>
-        </div>
-
-        <!-- Tarjeta principal de Lucía para el día seleccionado -->
-        <div class="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex flex-col justify-between overflow-y-auto">
-
-          <!-- Cabecera con botón Editar en esquina superior derecha -->
-          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-forest-600 text-white font-black text-base shrink-0">
-                L
-              </span>
-              <div class="min-w-0 flex-1">
-                <h1 id="selected-day-title" class="text-sm sm:text-lg font-black text-slate-900 truncate">
-                  Lucía — Sábado, 28 de noviembre
-                </h1>
-                <div id="selected-day-schedule" class="text-xs font-bold text-forest-700 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <!-- Estado de festivo / extraescolar / salida / etiquetas -->
-                </div>
-              </div>
-            </div>
-
-            <button
-              id="btn-card-edit"
-              type="button"
-              onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 transition cursor-pointer shrink-0"
-              title="Editar comidas y tareas del día"
-            >
-              <span>✏️</span>
-              <span>Editar</span>
-            </button>
-          </div>
-
-          <!-- Desayuno y Almuerzo Recreo -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2">
-            <div class="bg-amber-50/75 rounded-xl p-2.5 border border-amber-200/80 flex flex-col justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/75 px-2 py-0.5 rounded-full self-start">
-                ☀️ Desayuno
-              </span>
-              <div id="xl-desayuno" class="text-base sm:text-lg font-black text-slate-900 mt-1 leading-tight">
-                Tostada aceite
-              </div>
-            </div>
-
-            <div class="bg-sky-50/75 rounded-xl p-2.5 border border-sky-200/80 flex flex-col justify-between">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 bg-sky-200/75 px-2 py-0.5 rounded-full">
-                  🎒 Almuerzo (11:00)
-                </span>
-                <button
-                  id="btn-backpack-toggle"
-                  type="button"
-                  onclick="toggleBackpack()"
-                  class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer"
-                >
-                  <!-- Estado dinámico -->
-                </button>
-              </div>
-              <div id="xl-almuerzo" class="text-base sm:text-lg font-black text-slate-900 mt-1 leading-tight">
-                Uvas queso anacardos
-              </div>
-            </div>
-          </div>
-
-          <!-- Comida, Merienda y Cena -->
-          <div class="bg-slate-50 rounded-xl p-2 border border-slate-200/80 grid grid-cols-3 gap-2 text-xs my-1">
-            <div class="border-r border-slate-200 pr-2">
-              <div class="font-extrabold text-slate-500 uppercase text-[10px] tracking-wider">🍽️ Comida</div>
-              <div id="xl-cole" class="font-semibold text-slate-800 mt-0.5 leading-snug">--</div>
-            </div>
-            <div class="border-r border-slate-200 pr-2">
-              <div class="font-extrabold text-slate-500 uppercase text-[10px] tracking-wider">🥪 Merienda</div>
-              <div id="xl-merienda" class="font-semibold text-slate-800 mt-0.5 leading-snug">--</div>
-            </div>
-            <div>
-              <div class="font-extrabold text-forest-700 uppercase text-[10px] tracking-wider">🌙 Cena</div>
-              <div id="xl-cena" class="font-bold text-forest-800 mt-0.5 leading-snug">--</div>
-            </div>
-          </div>
-
-          <!-- Tareas y Notas del Día -->
-          <div class="bg-forest-50/65 rounded-xl p-2 border border-forest-200/70 mt-1 flex-1 min-h-[58px] flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas</span>
-              <button
-                type="button"
-                onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-                class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
-              >
-                + Añadir
-              </button>
-            </div>
-            <div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-20 text-xs">
-              <!-- Tareas dinámicas -->
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <!-- ================================================================= -->
-      <!-- COLUMNA DERECHA (50%): CALENDARIO MENSUAL + ADJUNTAR MENÚ + COPIA  -->
-      <!-- ================================================================= -->
-      <section class="lg:col-span-6 bg-white rounded-2xl p-2.5 sm:p-3 shadow-sm border border-slate-200 flex flex-col min-h-0">
-
-        <!-- Barra superior del calendario -->
-        <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-1.5 border-b border-slate-100 shrink-0">
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              onclick="changeMonth(-1)"
-              class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs flex items-center justify-center transition cursor-pointer"
-              title="Mes anterior"
-            >
-              ◀
-            </button>
-            <h2 id="calendar-month-title" class="text-sm font-black text-slate-900 min-w-[132px] text-center capitalize">
-              Noviembre 2026
-            </h2>
-            <button
-              type="button"
-              onclick="changeMonth(1)"
-              class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs flex items-center justify-center transition cursor-pointer"
-              title="Mes siguiente"
-            >
-              ▶
-            </button>
-            <button
-              type="button"
-              onclick="goToToday()"
-              class="ml-0.5 px-2 py-1 rounded-lg bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-extrabold text-xs transition cursor-pointer"
-            >
-              Hoy
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1.5">
-            <input
-              id="menu-file-input"
-              type="file"
-              accept=".pdf,application/pdf,image/*,.txt,.csv,.json"
-              class="hidden"
-              onchange="handleMenuFileUpload(event)"
-            />
-            <button
-              type="button"
-              onclick="triggerMenuFileUpload()"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-bold text-xs transition cursor-pointer"
-            >
-              <span>📎</span>
-              <span>Menú</span>
-            </button>
-
-            <button
-              type="button"
-              onclick="openBackupModal()"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
-              title="Copia de seguridad"
-            >
-              <span>💾</span>
-              <span>Copia</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Cabecera días de la semana -->
-        <div class="grid grid-cols-7 gap-1.5 mb-1 text-center shrink-0">
-          <div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Lun</div>
-          <div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mar</div>
-          <div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mié</div>
-          <div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Jue</div>
-          <div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Vie</div>
-          <div class="py-0.5 rounded-md bg-amber-200/90 text-[10px] font-extrabold text-amber-950 uppercase">Sáb</div>
-          <div class="py-0.5 rounded-md bg-amber-200/90 text-[10px] font-extrabold text-amber-950 uppercase">Dom</div>
-        </div>
-
-        <!-- Cuadrícula del calendario mensual -->
-        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 flex-1 min-h-0 overflow-y-auto p-0.5">
-          <!-- Celdas generadas por JavaScript -->
-        </div>
-      </section>
-
-    </div>
-  </div>
-
-  <!-- ================================================================= -->
-  <!-- BURBUJA ANIMADA PARA MÚLTIPLES ETIQUETAS EN CADA DÍA DEL CALENDARIO -->
-  <!-- ================================================================= -->
-  <div
-    id="bubble-backdrop"
-    onclick="animateBubbleClose()"
-    class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-[2px] transition-opacity duration-200"
-  ></div>
-
-  <div
-    id="bubble-modal"
-    class="bubble-modal-shell hidden flex flex-col justify-between"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="bubble-title"
-  >
-    <div id="bubble-content" class="opacity-0 transition-opacity duration-150 p-4 flex flex-col justify-between h-full overflow-y-auto">
-      <div>
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
-          <div>
-            <div id="bubble-date-label" class="text-[11px] font-extrabold uppercase tracking-wider text-forest-700">
-              Día seleccionado
-            </div>
-            <h3 id="bubble-title" class="text-base font-black text-slate-900">
-              Etiquetas del día
-            </h3>
-          </div>
-          <button
-            type="button"
-            onclick="animateBubbleClose()"
-            class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
-            title="Cerrar"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- Lista de elementos ya añadidos al día -->
-        <div class="mt-2.5">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-            Añadidos en este día (puedes poner varios)
-          </div>
-          <div id="bubble-active-tags" class="flex flex-wrap gap-1.5 min-h-[28px]">
-            <!-- Chips de etiquetas activas -->
-          </div>
-        </div>
-
-        <!-- Opciones rápidas (añaden al pulsar sin sacar teclado) -->
-        <div class="mt-3">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-            Tocar para añadir rápido
-          </div>
-          <div id="bubble-presets" class="flex flex-wrap gap-1.5">
-            <!-- Botones generados por JS -->
-          </div>
-        </div>
-
-        <!-- Texto libre (solo abre teclado si el usuario toca el input) -->
-        <div class="mt-3">
-          <label for="bubble-custom-input" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-            O escribir otro elemento
-          </label>
-          <div class="flex gap-1.5">
-            <input
-              id="bubble-custom-input"
-              type="text"
-              maxlength="28"
-              placeholder="Ej. Cumpleaños, Médico, Evento..."
-              class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-forest-600 focus:bg-white"
-              onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomBubbleTag(); }"
-            />
-            <button
-              type="button"
-              onclick="addCustomBubbleTag()"
-              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs cursor-pointer shrink-0"
-            >
-              + Sumar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="pt-2.5 mt-3 border-t border-slate-200 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onclick="clearAllBubbleTags()"
-          class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs cursor-pointer"
-        >
-          Borrar todos
-        </button>
-        <button
-          type="button"
-          onclick="saveAndCloseBubble()"
-          class="px-4 py-2 rounded-xl bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-extrabold text-xs shadow-sm cursor-pointer"
-        >
-          Listo
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ================================================================= -->
-  <!-- MODAL 1: EDITAR DÍA, COMIDAS Y DICTADO POR VOZ (es-ES)            -->
-  <!-- ================================================================= -->
-  <div id="edit-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-
-      <div class="bg-forest-600 text-white px-5 py-3.5 flex items-center justify-between">
-        <div>
-          <h3 id="modal-day-title" class="text-lg font-extrabold">Editar Día</h3>
-          <p class="text-xs text-forest-100">Dicta tareas por voz o escribe y ajusta las comidas de Lucía</p>
-        </div>
-        <button
-          type="button"
-          onclick="closeEditModal()"
-          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold text-lg cursor-pointer"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div class="p-5 overflow-y-auto space-y-5">
-        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
-            📌 Tareas y Recordatorios (Voz o Teclado)
-          </label>
-          <div class="flex gap-2">
-            <input
-              id="new-task-input"
-              type="text"
-              placeholder="Ej. Llevar malla rítmica, revisar mochila..."
-              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-forest-600"
-              onkeydown="if(event.key==='Enter') addTaskFromInput()"
-            />
-            <button
-              id="btn-voice-dictate"
-              type="button"
-              onclick="toggleVoiceRecognition()"
-              class="px-3.5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
-              title="Dictar por voz en español"
-            >
-              <span id="mic-icon">🎤</span>
-              <span id="mic-label" class="hidden sm:inline">Voz</span>
-            </button>
-            <button
-              type="button"
-              onclick="addTaskFromInput()"
-              class="px-4 py-2.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm transition cursor-pointer shrink-0"
-            >
-              Añadir
-            </button>
-          </div>
-          <div id="voice-status" class="text-xs font-semibold text-rose-600 mt-1.5 hidden">
-            Escuchando... habla ahora en español.
-          </div>
-
-          <div id="modal-tasks-list" class="mt-3 space-y-2">
-            <!-- Lista editable -->
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2.5">
-            🍽️ Comidas de este día
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-amber-700 mb-1">☀️ Desayuno</label>
-              <input id="edit-desayuno" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-sky-700 mb-1">🎒 Almuerzo Recreo (11:00)</label>
-              <input id="edit-almuerzo" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-600 mb-1">🍽️ Comida (Cole / Casa)</label>
-              <input id="edit-cole" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-600" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">🥪 Merienda</label>
-              <input id="edit-merienda" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-600" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-forest-700 mb-1">🌙 Cena</label>
-              <input id="edit-cena" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
-        <button
-          type="button"
-          onclick="closeEditModal()"
-          class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer"
-        >
-          Cancelar
-        </button>
-        <button
-          type="button"
-          onclick="saveDayEdits()"
-          class="px-5 py-2.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm cursor-pointer"
-        >
-          Guardar Cambios
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ================================================================= -->
-  <!-- MODAL 2: COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR / MENÚ)          -->
-  <!-- ================================================================= -->
-  <div id="backup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
-        <div>
-          <h3 class="text-lg font-extrabold">Copia de Seguridad de Lucía</h3>
-          <p class="text-xs text-slate-300">Descarga o restaura menús, etiquetas del calendario, mochila y tareas</p>
-        </div>
-        <button
-          type="button"
-          onclick="closeBackupModal()"
-          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold text-lg cursor-pointer"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div class="p-5 overflow-y-auto space-y-3">
-        <div id="backup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-forest-50 border border-forest-200 rounded-xl p-3">
-          <div class="text-xs text-forest-900 font-semibold">
-            Guarda una copia completa en tu dispositivo o pega/carga un JSON de respaldo:
-          </div>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick="downloadBackupJson()"
-              class="px-3 py-1.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-xs cursor-pointer"
-            >
-              ⬇️ Descargar copia
-            </button>
-            <button
-              type="button"
-              onclick="copyBackupToClipboard()"
-              class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs cursor-pointer"
-            >
-              📋 Copiar
-            </button>
-          </div>
-        </div>
-
-        <textarea
-          id="backup-textarea"
-          rows="10"
-          class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-forest-600"
-        ></textarea>
-      </div>
-
-      <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onclick="resetAllDefaultData()"
-          class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs cursor-pointer"
-        >
-          Restaurar datos base
-        </button>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            onclick="closeBackupModal()"
-            class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer"
-          >
-            Cerrar
-          </button>
-          <button
-            type="button"
-            onclick="importBackupFromTextarea()"
-            class="px-5 py-2 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm cursor-pointer"
-          >
-            Restaurar copia
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // -----------------------------------------------------------------------
-    // 1. FESTIVOS NACIONALES, COMUNIDAD DE MADRID Y LAS ROZAS DE MADRID
-    // -----------------------------------------------------------------------
-    const HOLIDAYS_BY_ISO = {
-      '2026-01-01': 'Año Nuevo (Festivo nacional)',
-      '2026-01-06': 'Epifanía del Señor (Festivo nacional)',
-      '2026-04-02': 'Jueves Santo (Comunidad de Madrid)',
-      '2026-04-03': 'Viernes Santo (Festivo nacional)',
-      '2026-05-01': 'Fiesta del Trabajo (Festivo nacional)',
-      '2026-05-02': 'Fiesta de la Comunidad de Madrid',
-      '2026-06-04': 'Corpus Christi (Festivo local Las Rozas)',
-      '2026-08-15': 'Asunción de la Virgen (Festivo nacional)',
-      '2026-09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
-      '2026-10-12': 'Fiesta Nacional de España',
-      '2026-11-02': 'Traslado Todos los Santos (Comunidad de Madrid)',
-      '2026-11-09': 'La Almudena (Comunidad de Madrid)',
-      '2026-12-07': 'Traslado Día de la Constitución',
-      '2026-12-08': 'Inmaculada Concepción (Festivo nacional)',
-      '2026-12-25': 'Natividad del Señor (Festivo nacional)',
-
-      '2027-01-01': 'Año Nuevo (Festivo nacional)',
-      '2027-01-06': 'Epifanía del Señor (Festivo nacional)',
-      '2027-03-25': 'Jueves Santo (Comunidad de Madrid)',
-      '2027-03-26': 'Viernes Santo (Festivo nacional)',
-      '2027-05-01': 'Fiesta del Trabajo (Festivo nacional)',
-      '2027-05-02': 'Fiesta de la Comunidad de Madrid',
-      '2027-05-27': 'Corpus Christi (Festivo local Las Rozas)',
-      '2027-08-15': 'Asunción de la Virgen (Festivo nacional)',
-      '2027-09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
-      '2027-10-12': 'Fiesta Nacional de España',
-      '2027-11-01': 'Todos los Santos (Festivo nacional)',
-      '2027-11-09': 'La Almudena (Comunidad de Madrid)',
-      '2027-12-06': 'Día de la Constitución Española',
-      '2027-12-08': 'Inmaculada Concepción (Festivo nacional)',
-      '2027-12-25': 'Natividad del Señor (Festivo nacional)'
-    };
-
-    const QUICK_TAG_PRESETS = [
-      'Cumpleaños',
-      'Evento',
-      'Médico',
-      'Excursión',
-      'Viaje'
-    ];
-
-    function getHolidayName(year, monthZeroIdx, day) {
-      const iso = formatIsoKey(year, monthZeroIdx, day);
-      if (HOLIDAYS_BY_ISO[iso]) return HOLIDAYS_BY_ISO[iso];
-      const mmdd = iso.slice(5);
-      const fixedHolidays = {
-        '01-01': 'Año Nuevo (Festivo nacional)',
-        '01-06': 'Epifanía del Señor (Festivo nacional)',
-        '05-01': 'Fiesta del Trabajo (Festivo nacional)',
-        '05-02': 'Fiesta de la Comunidad de Madrid',
-        '08-15': 'Asunción de la Virgen (Festivo nacional)',
-        '09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
-        '10-12': 'Fiesta Nacional de España',
-        '11-01': 'Todos los Santos (Festivo nacional)',
-        '11-09': 'La Almudena (Comunidad de Madrid)',
-        '12-06': 'Día de la Constitución Española',
-        '12-08': 'Inmaculada Concepción (Festivo nacional)',
-        '12-25': 'Natividad del Señor (Festivo nacional)'
-      };
-      return fixedHolidays[mmdd] || null;
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. PLATOS REALES DE CASA Y GENERADOR DE MENÚ (SIN ENSALADAS)
-    // -----------------------------------------------------------------------
-    const HOUSEHOLD_MEALS = {
-      desayunosSuaves: [
-        'Tostada aceite',
-        'Tostada crema cacahuete o queso',
-        'Yogur y circulitos',
-        'Queso de burgos y jamón serrano'
-      ],
-      desayunosLigeros: [
-        'Yogur y circulitos',
-        'Queso de burgos y jamón serrano',
-        'Yogur y galleta'
-      ],
-      almuerzosFrutaQueso: [
-        'Uvas queso anacardos',
-        'Plátano',
-        'Yogur bebible y plátano'
-      ],
-      almuerzosPan: [
-        'Sándwich',
-        'Medianoche jamón serrano'
-      ],
-      meriendas: [
-        'Medianoche jamón serrano',
-        'Hamburguesa de jamón serrano',
-        'Hamburguesa pavo',
-        'Queso burgos y frutos secos',
-        'Fuet y colines'
-      ],
-      cenasPescadoVerdura: [
-        'Dorada con verdura',
-        'Tortilla de atún',
-        'Espaguetis con huevo y salmón',
-        'Brócoli y pollo'
-      ],
-      cenasPolloHuevoPure: [
-        'Puré con huevo duro',
-        'Sopa con huevo duro',
-        'Guisantes con pollo',
-        'Tortilla patata y verdura',
-        'Judías verdes y filetes pollo',
-        'Pollo con patatas'
-      ]
-    };
-
-    const SCHOOL_LUNCH_BASE = [
-      'Arroz blanco con pollo al horno',
-      'Lentejas estofadas con verduras',
-      'Guiso de patatas y cinta de lomo',
-      'Crema de calabacín y tortilla de patata',
-      'Sopa de fideos y cocido completo',
-      'Arroz caldoso con salmón al horno',
-      'Espaguetis con carne picada casera',
-      'Judías blancas estofadas',
-      'Judías verdes con magro al ajillo',
-      'Potaje de alubias con merluza',
-      'Arroz con verduras y pavo',
-      'Crema de calabacín y bacalao al horno',
-      'Macarrones con tomate casero y pollo',
-      'Arroz con pollo y guisantes',
-      'Garbanzos guisados con espinacas',
-      'Lentejas con verduras',
-      'Arroz a banda con pollo asado',
-      'Crema de coliflor y tortilla francesa',
-      'Sopa de fideos y cocido completo',
-      'Patatas guisadas con pollo',
-      'Espaguetis boloñesa casera',
-      'Judías blancas con verduras',
-      'Brócoli y patatas con magro',
-      'Crema de calabaza y tortilla',
-      'Alubias pintas estofadas',
-      'Judías verdes y filetes de pollo',
-      'Arroz con pollo y verduras',
-      'Puré de verduras y merluza al horno',
-      'Lentejas estofadas con verduras',
-      'Macarrones con pavo y verduras',
-      'Arroz caldoso con pescado'
-    ];
-
-    function sanitizeWithoutSalads(text) {
-      if (!text) return '';
-      return text.replace(/ensalada(s)?(\s+de)?(\s+\w+)?/gi, 'verdura cocida').trim();
-    }
-
-    function generateBalancedDayMenu(dayNumber, isWeekend, schoolMealOverride, seedOffset = 0) {
-      const idx = Math.abs(dayNumber + seedOffset) % SCHOOL_LUNCH_BASE.length;
-      const rawCole = schoolMealOverride || (isWeekend
-        ? (dayNumber % 2 === 0 ? 'Pollo con patatas' : 'Puré con huevo duro')
-        : SCHOOL_LUNCH_BASE[idx]);
-
-      const cole = sanitizeWithoutSalads(rawCole);
-      const lowerCole = cole.toLowerCase();
-
-      const coleIsCarbHeavy = /arroz|espaguetis|macarrones|pasta|patatas|cocido|potaje|lentejas|judías|alubias|garbanzos/.test(lowerCole);
-      const coleHasProcessed = /salchicha|embutido|chorizo|bacon|hamburguesa|fuet|medianoche/.test(lowerCole);
-
-      const dPool = coleIsCarbHeavy ? HOUSEHOLD_MEALS.desayunosLigeros : HOUSEHOLD_MEALS.desayunosSuaves;
-      const d = dPool[Math.abs(dayNumber + seedOffset) % dPool.length];
-
-      const a = coleIsCarbHeavy
-        ? HOUSEHOLD_MEALS.almuerzosFrutaQueso[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosFrutaQueso.length]
-        : (dayNumber % 2 === 0
-            ? HOUSEHOLD_MEALS.almuerzosPan[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosPan.length]
-            : HOUSEHOLD_MEALS.almuerzosFrutaQueso[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosFrutaQueso.length]);
-
-      let m = HOUSEHOLD_MEALS.meriendas[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.meriendas.length];
-      if (coleHasProcessed || /medianoche|jamón|hamburguesa|fuet/.test(a.toLowerCase())) {
-        m = (dayNumber % 2 === 0) ? 'Queso burgos y frutos secos' : 'Yogur y circulitos';
-      }
-
-      let c = '';
-      if (coleIsCarbHeavy) {
-        c = HOUSEHOLD_MEALS.cenasPescadoVerdura[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPescadoVerdura.length];
-      } else {
-        c = HOUSEHOLD_MEALS.cenasPolloHuevoPure[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPolloHuevoPure.length];
-      }
-
-      return {
-        cole,
-        d: sanitizeWithoutSalads(d),
-        a: sanitizeWithoutSalads(a),
-        m: sanitizeWithoutSalads(m),
-        c: sanitizeWithoutSalads(c)
-      };
-    }
-
-    function buildInitialMenuMap() {
-      const map = {};
-      [10, 11].forEach(monthZeroIdx => {
-        const daysInMonth = new Date(2026, monthZeroIdx + 1, 0).getDate();
-        for (let d = 1; d <= daysInMonth; d++) {
-          const iso = formatIsoKey(2026, monthZeroIdx, d);
-          const dow = new Date(2026, monthZeroIdx, d, 12, 0, 0).getDay();
-          const isWeekend = (dow === 0 || dow === 6);
-          map[iso] = generateBalancedDayMenu(d, isWeekend, null, monthZeroIdx * 7);
-        }
-      });
-      return map;
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
-    // -----------------------------------------------------------------------
-    const STORAGE_KEYS = {
-      MENU: 'lucia_lasrozas_menu_v6',
-      TASKS: 'lucia_lasrozas_tasks_v6',
-      BACKPACK: 'lucia_lasrozas_backpack_v6',
-      CENTER_TAGS: 'lucia_lasrozas_center_tags_v6'
-    };
-
-    const state = {
-      viewYear: 2026,
-      viewMonth: 10,
-      selectedYear: 2026,
-      selectedMonth: 10,
-      selectedDay: 28,
-      lastZoomedIso: null,
-      editingIsoKey: null,
-      bubbleTarget: null,
-      bubbleDraftTags: [],
-      menuData: {},
-      tasksData: {},
-      backpackData: {},
-      centerTagsData: {},
-      weatherHourly: null,
-      weatherDaily: null,
-      weatherCurrent: null
-    };
-
-    function normalizeTagsList(rawVal) {
-      if (Array.isArray(rawVal)) {
-        return rawVal.map(s => String(s || '').trim()).filter(Boolean);
-      }
-      if (typeof rawVal === 'string') {
-        return rawVal.split(',').map(s => s.trim()).filter(Boolean);
-      }
-      return [];
-    }
-
-    function getDayTags(iso) {
-      return normalizeTagsList(state.centerTagsData[iso]);
-    }
-
-    function safeGetStorage(key) {
-      try {
-        return localStorage.getItem(key);
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function safeSetStorage(key, value) {
-      try {
-        localStorage.setItem(key, value);
-      } catch (_) {}
-    }
-
-    function loadFromStorage() {
-      try {
-        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU);
-        state.menuData = rawMenu ? JSON.parse(rawMenu) : buildInitialMenuMap();
-        if (!state.menuData || typeof state.menuData !== 'object') state.menuData = buildInitialMenuMap();
-      } catch (_) {
-        state.menuData = buildInitialMenuMap();
-      }
-
-      try {
-        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS);
-        state.tasksData = rawTasks ? JSON.parse(rawTasks) : {};
-        if (!state.tasksData || typeof state.tasksData !== 'object') state.tasksData = {};
-      } catch (_) {
-        state.tasksData = {};
-      }
-
-      try {
-        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK);
-        state.backpackData = rawBackpack ? JSON.parse(rawBackpack) : {};
-        if (!state.backpackData || typeof state.backpackData !== 'object') state.backpackData = {};
-      } catch (_) {
-        state.backpackData = {};
-      }
-
-      try {
-        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS);
-        const parsedTags = rawTags ? JSON.parse(rawTags) : {};
-        state.centerTagsData = {};
-        if (parsedTags && typeof parsedTags === 'object') {
-          Object.entries(parsedTags).forEach(([k, v]) => {
-            const list = normalizeTagsList(v);
-            if (list.length > 0) state.centerTagsData[k] = list;
-          });
-        }
-      } catch (_) {
-        state.centerTagsData = {};
-      }
-    }
-
-    function saveAllToStorage() {
-      safeSetStorage(STORAGE_KEYS.MENU, JSON.stringify(state.menuData));
-      safeSetStorage(STORAGE_KEYS.TASKS, JSON.stringify(state.tasksData));
-      safeSetStorage(STORAGE_KEYS.BACKPACK, JSON.stringify(state.backpackData));
-      safeSetStorage(STORAGE_KEYS.CENTER_TAGS, JSON.stringify(state.centerTagsData));
-    }
-
-    function formatIsoKey(year, monthZeroIdx, day) {
-      const m = String(monthZeroIdx + 1).padStart(2, '0');
-      const d = String(day).padStart(2, '0');
-      return `${year}-${m}-${d}`;
-    }
-
-    function getMenuForDate(year, monthZeroIdx, day) {
-      const iso = formatIsoKey(year, monthZeroIdx, day);
-      if (state.menuData[iso]) return state.menuData[iso];
-      if (state.menuData[day]) return state.menuData[day];
-      const dow = new Date(year, monthZeroIdx, day, 12, 0, 0).getDay();
-      return generateBalancedDayMenu(day, dow === 0 || dow === 6, null, monthZeroIdx * 5);
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. HORA DE MADRID Y RUTINA DIARIA (RÍTMICA / FOAMI / SALIDA / FESTIVO)
-    // -----------------------------------------------------------------------
-    function getMadridNowParts() {
-      try {
-        const now = new Date();
-        const fmt = new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'Europe/Madrid',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        });
-        const parts = fmt.formatToParts(now);
-        const map = {};
-        parts.forEach(p => { map[p.type] = p.value; });
-        return {
-          year: parseInt(map.year, 10) || 2026,
-          month: (parseInt(map.month, 10) || 11) - 1,
-          day: parseInt(map.day, 10) || 28,
-          isoDate: `${map.year}-${map.month}-${map.day}`
-        };
-      } catch (_) {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = now.getMonth();
-        const d = now.getDate();
-        return { year: y, month: m, day: d, isoDate: formatIsoKey(y, m, d) };
-      }
-    }
-
-    function updateMadridClock() {
-      const clockEl = document.getElementById('madrid-clock');
-      const dateEl = document.getElementById('madrid-date');
-      if (!clockEl || !dateEl) return;
-
-      try {
-        const now = new Date();
-        clockEl.textContent = new Intl.DateTimeFormat('es-ES', {
-          timeZone: 'Europe/Madrid',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        }).format(now);
-
-        dateEl.textContent = new Intl.DateTimeFormat('es-ES', {
-          timeZone: 'Europe/Madrid',
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short'
-        }).format(now);
-      } catch (_) {
-        const now = new Date();
-        clockEl.textContent = now.toTimeString().slice(0, 8);
-      }
-    }
-
-    function getDayRoutineInfo(year, monthZeroIdx, day) {
-      const holidayName = getHolidayName(year, monthZeroIdx, day);
-      const d = new Date(year, monthZeroIdx, day, 12, 0, 0);
-      const dow = d.getDay();
-
-      if (holidayName) {
-        return {
-          exitHour: 17,
-          activity: holidayName,
-          calendarLines: ['Festivo'],
-          badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
-          isHoliday: true,
-          isWeekend: dow === 0 || dow === 6
-        };
-      }
-
-      if (dow === 1 || dow === 3) {
-        return {
-          exitHour: 17,
-          activity: 'Salida 17:00 · Rítmica',
-          calendarLines: ['Rítmica', '17:00'],
-          badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
-          isHoliday: false,
-          isWeekend: false
-        };
-      }
-
-      if (dow === 5) {
-        return {
-          exitHour: 17,
-          activity: 'Salida 17:00 · Foami',
-          calendarLines: ['Foami', '17:00'],
-          badgeClass: 'bg-pink-100 text-pink-800 border-pink-200',
-          isHoliday: false,
-          isWeekend: false
-        };
-      }
-
-      if (dow === 2 || dow === 4) {
-        return {
-          exitHour: 16,
-          activity: 'Salida 16:00',
-          calendarLines: ['16:00'],
-          badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-          isHoliday: false,
-          isWeekend: false
-        };
-      }
-
-      return {
-        exitHour: 17,
-        activity: 'Fin de semana',
-        calendarLines: [],
-        badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
-        isHoliday: false,
-        isWeekend: true
-      };
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. CALENDARIO MENSUAL (SÁB/DOM AMARILLOS, RELIEVE, ZOOM Y BOTÓN "+")
-    // -----------------------------------------------------------------------
-    function renderCalendarGrid() {
-      const grid = document.getElementById('calendar-grid');
-      const monthTitle = document.getElementById('calendar-month-title');
-      if (!grid || !monthTitle) return;
-
-      const year = state.viewYear;
-      const month = state.viewMonth;
-
-      const monthLabel = new Intl.DateTimeFormat('es-ES', {
-        month: 'long',
-        year: 'numeric'
-      }).format(new Date(year, month, 1, 12, 0, 0));
-      monthTitle.textContent = monthLabel;
-
-      const firstDayObj = new Date(year, month, 1, 12, 0, 0);
-      const startWeekdayIndex = (firstDayObj.getDay() + 6) % 7;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const todayParts = getMadridNowParts();
-
-      const cellsHtml = [];
-
-      for (let emptyIdx = 0; emptyIdx < startWeekdayIndex; emptyIdx++) {
-        cellsHtml.push(
-          `<div class="rounded-xl bg-slate-50/70 border border-dashed border-slate-200/80 min-h-[64px]"></div>`
-        );
-      }
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const iso = formatIsoKey(year, month, day);
-        const isSelected = (
-          year === state.selectedYear &&
-          month === state.selectedMonth &&
-          day === state.selectedDay
-        );
-        const isToday = (iso === todayParts.isoDate);
-        const routine = getDayRoutineInfo(year, month, day);
-        const tags = getDayTags(iso);
-        const hasPendingTask = (state.tasksData[iso] || []).some(t => !t.done);
-        const isBackpackReady = !!state.backpackData[iso];
-        const shouldZoom = (state.lastZoomedIso === iso);
-
-        let tileBg = 'bg-white border-slate-200 text-slate-900';
-        if (routine.isHoliday) {
-          tileBg = 'bg-rose-50 border-rose-200 text-rose-950';
-        } else if (routine.isWeekend) {
-          tileBg = 'bg-amber-100 border-amber-300 text-amber-950 cal-tile-weekend';
-        } else if (isToday) {
-          tileBg = 'bg-emerald-50/90 border-emerald-400 text-slate-900';
-        }
-
-        const selectedRing = isSelected
-          ? 'ring-2 ring-forest-600 border-forest-600 cal-tile-selected'
-          : '';
-
-        const zoomClass = shouldZoom ? 'calendar-window-enter' : '';
-
-        const linesHtml = routine.calendarLines.map(line => {
-          if (line === 'Festivo') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white leading-none">Festivo</span>`;
-          }
-          if (line === 'Rítmica') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-purple-100 text-purple-800 leading-none">Rítmica</span>`;
-          }
-          if (line === 'Foami') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-pink-100 text-pink-800 leading-none">Foami</span>`;
-          }
-          return `<span class="text-[9px] font-bold text-slate-600 tabular-nums leading-none">${escapeHtml(line)}</span>`;
-        }).join('');
-
-        let centerTagHtml = `<div class="flex-1"></div>`;
-        if (tags.length === 1) {
-          centerTagHtml = `<div class="my-auto py-0.5 px-1 rounded-md bg-forest-600 text-white text-[9px] sm:text-[10px] font-extrabold text-center leading-tight truncate">${escapeHtml(tags[0])}</div>`;
-        } else if (tags.length > 1) {
-          centerTagHtml = `<div class="my-auto py-0.5 px-1 rounded-md bg-forest-600 text-white text-[9px] sm:text-[10px] font-extrabold text-center leading-tight truncate">${escapeHtml(tags[0])} +${tags.length - 1}</div>`;
-        }
-
-        cellsHtml.push(`
-          <div
-            data-cal-iso="${iso}"
-            onclick="selectCalendarDay(${year}, ${month}, ${day})"
-            class="cal-tile ${tileBg} ${selectedRing} ${zoomClass} rounded-xl border p-1.5 min-h-[64px] flex flex-col justify-between items-stretch text-left cursor-pointer relative"
-          >
-            <div class="flex items-center justify-between gap-1">
-              <div class="flex items-center gap-1">
-                <span class="text-xs sm:text-sm font-black tabular-nums ${isToday ? 'text-forest-700' : ''}">${day}</span>
-                <button
-                  type="button"
-                  onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
-                  class="w-4 h-4 rounded-md bg-white/90 hover:bg-forest-600 hover:text-white text-slate-700 border border-slate-300 font-black text-[11px] leading-none flex items-center justify-center transition cursor-pointer"
-                  title="Añadir elementos al día"
-                  aria-label="Añadir elementos al día ${day}"
-                >+</button>
-              </div>
-              <span class="flex items-center gap-0.5">
-                ${isBackpackReady ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>' : ''}
-                ${hasPendingTask ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block"></span>' : ''}
-              </span>
-            </div>
-
-            ${centerTagHtml}
-
-            <div class="flex flex-col items-start gap-0.5 mt-0.5">
-              ${linesHtml}
-            </div>
-          </div>
-        `);
-      }
-
-      grid.innerHTML = cellsHtml.join('');
-      state.lastZoomedIso = null;
-    }
-
-    function selectCalendarDay(year, monthZeroIdx, day) {
-      state.selectedYear = year;
-      state.selectedMonth = monthZeroIdx;
-      state.selectedDay = day;
-      state.viewYear = year;
-      state.viewMonth = monthZeroIdx;
-      state.lastZoomedIso = formatIsoKey(year, monthZeroIdx, day);
-
-      renderCalendarGrid();
-      renderLuciaHeaderPanel();
-      renderWeatherForSelectedDay();
-    }
-
-    function changeMonth(delta) {
-      const nextDate = new Date(state.viewYear, state.viewMonth + delta, 1, 12, 0, 0);
-      state.viewYear = nextDate.getFullYear();
-      state.viewMonth = nextDate.getMonth();
-      renderCalendarGrid();
-    }
-
-    function goToToday() {
-      const today = getMadridNowParts();
-      selectCalendarDay(today.year, today.month, today.day);
-    }
-
-    // -----------------------------------------------------------------------
-    // 5B. BURBUJA CON MÚLTIPLES ELEMENTOS Y SIN TECLADO AUTOMÁTICO
-    // -----------------------------------------------------------------------
-    function renderBubbleActiveTags() {
-      const container = document.getElementById('bubble-active-tags');
-      if (!container) return;
-
-      if (!state.bubbleDraftTags || state.bubbleDraftTags.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-400 italic">Ninguno añadido aún.</span>`;
-        return;
-      }
-
-      container.innerHTML = state.bubbleDraftTags.map((tag, idx) => `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-forest-600 text-white text-xs font-extrabold">
-          <span>${escapeHtml(tag)}</span>
-          <button
-            type="button"
-            onclick="removeBubbleDraftTag(${idx})"
-            class="w-4 h-4 rounded-full bg-white/20 hover:bg-white/35 text-white text-[10px] font-black leading-none flex items-center justify-center cursor-pointer"
-            title="Quitar"
-          >✕</button>
-        </span>
-      `).join('');
-    }
-
-    function renderBubblePresets() {
-      const container = document.getElementById('bubble-presets');
-      if (!container) return;
-      container.innerHTML = QUICK_TAG_PRESETS.map(preset => {
-        const alreadyAdded = (state.bubbleDraftTags || []).some(
-          t => t.toLowerCase() === preset.toLowerCase()
-        );
-        return `
-          <button
-            type="button"
-            onclick="togglePresetBubbleTag('${escapeHtml(preset)}')"
-            class="px-2.5 py-1.5 rounded-xl border text-xs font-extrabold transition active:scale-95 cursor-pointer ${
-              alreadyAdded
-                ? 'bg-forest-100 text-forest-800 border-forest-300'
-                : 'bg-slate-100 hover:bg-forest-50 text-slate-800 border-slate-200'
-            }"
-          >
-            ${alreadyAdded ? '✓ ' : '+ '}${escapeHtml(preset)}
-          </button>
-        `;
-      }).join('');
-    }
-
-    function togglePresetBubbleTag(preset) {
-      const idx = state.bubbleDraftTags.findIndex(t => t.toLowerCase() === preset.toLowerCase());
-      if (idx >= 0) {
-        state.bubbleDraftTags.splice(idx, 1);
-      } else {
-        state.bubbleDraftTags.push(preset);
-      }
-      renderBubbleActiveTags();
-      renderBubblePresets();
-    }
-
-    function removeBubbleDraftTag(idx) {
-      state.bubbleDraftTags.splice(idx, 1);
-      renderBubbleActiveTags();
-      renderBubblePresets();
-    }
-
-    function addCustomBubbleTag() {
-      const input = document.getElementById('bubble-custom-input');
-      if (!input) return;
-      const val = input.value.trim();
-      if (!val) return;
-      if (!state.bubbleDraftTags.some(t => t.toLowerCase() === val.toLowerCase())) {
-        state.bubbleDraftTags.push(val);
-      }
-      input.value = '';
-      renderBubbleActiveTags();
-      renderBubblePresets();
-    }
-
-    function openBubbleForDay(year, monthZeroIdx, day, triggerEl) {
-      const iso = formatIsoKey(year, monthZeroIdx, day);
-      const tileEl = (triggerEl && triggerEl.closest('[data-cal-iso]')) || document.querySelector(`[data-cal-iso="${iso}"]`);
-      const rect = tileEl ? tileEl.getBoundingClientRect() : {
-        left: window.innerWidth * 0.65,
-        top: window.innerHeight * 0.4,
-        width: 80,
-        height: 80
-      };
-
-      state.bubbleTarget = { year, month: monthZeroIdx, day, iso, rect };
-      state.bubbleDraftTags = [...getDayTags(iso)];
-
-      const dateObj = new Date(year, monthZeroIdx, day, 12, 0, 0);
-      const formatted = new Intl.DateTimeFormat('es-ES', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long'
-      }).format(dateObj);
-
-      document.getElementById('bubble-date-label').textContent =
-        formatted.charAt(0).toUpperCase() + formatted.slice(1);
-
-      const input = document.getElementById('bubble-custom-input');
-      if (input) {
-        input.value = '';
-        input.blur();
-      }
-
-      renderBubbleActiveTags();
-      renderBubblePresets();
-
-      const backdrop = document.getElementById('bubble-backdrop');
-      const bubble = document.getElementById('bubble-modal');
-      const content = document.getElementById('bubble-content');
-
-      bubble.style.transition = 'none';
-      bubble.style.left = `${rect.left}px`;
-      bubble.style.top = `${rect.top}px`;
-      bubble.style.width = `${Math.max(48, rect.width)}px`;
-      bubble.style.height = `${Math.max(48, rect.height)}px`;
-      bubble.style.borderRadius = '28px';
-      bubble.style.opacity = '0.85';
-      content.classList.add('opacity-0');
-
-      backdrop.classList.remove('hidden');
-      bubble.classList.remove('hidden');
-
-      requestAnimationFrame(() => {
-        const targetWidth = Math.min(430, window.innerWidth - 24);
-        const targetHeight = Math.min(390, window.innerHeight - 32);
-        const targetLeft = Math.round((window.innerWidth - targetWidth) / 2);
-        const targetTop = Math.round((window.innerHeight - targetHeight) / 2);
-
-        bubble.style.transition = '';
-        bubble.style.left = `${targetLeft}px`;
-        bubble.style.top = `${targetTop}px`;
-        bubble.style.width = `${targetWidth}px`;
-        bubble.style.height = `${targetHeight}px`;
-        bubble.style.borderRadius = '24px';
-        bubble.style.opacity = '1';
-
-        setTimeout(() => {
-          content.classList.remove('opacity-0');
-          // Sin .focus() automático para que no salte el teclado en la tablet
-        }, 120);
-      });
-    }
-
-    function animateBubbleClose(afterCloseCallback) {
-      const bubble = document.getElementById('bubble-modal');
-      const backdrop = document.getElementById('bubble-backdrop');
-      const content = document.getElementById('bubble-content');
-
-      if (!bubble || bubble.classList.contains('hidden')) {
-        if (typeof afterCloseCallback === 'function') afterCloseCallback();
-        return;
-      }
-
-      const target = state.bubbleTarget;
-      const latestTile = target ? document.querySelector(`[data-cal-iso="${target.iso}"]`) : null;
-      const destRect = latestTile
-        ? latestTile.getBoundingClientRect()
-        : (target ? target.rect : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 40, height: 40 });
-
-      content.classList.add('opacity-0');
-      bubble.style.left = `${destRect.left + destRect.width / 2 - 20}px`;
-      bubble.style.top = `${destRect.top + destRect.height / 2 - 20}px`;
-      bubble.style.width = '40px';
-      bubble.style.height = '40px';
-      bubble.style.borderRadius = '9999px';
-      bubble.style.opacity = '0.25';
-      backdrop.classList.add('opacity-0');
-
-      setTimeout(() => {
-        bubble.classList.add('hidden');
-        backdrop.classList.add('hidden');
-        backdrop.classList.remove('opacity-0');
-        state.bubbleTarget = null;
-        state.bubbleDraftTags = [];
-        if (typeof afterCloseCallback === 'function') afterCloseCallback();
-      }, 260);
-    }
-
-    function saveAndCloseBubble() {
-      if (!state.bubbleTarget) {
-        animateBubbleClose();
-        return;
-      }
-      const input = document.getElementById('bubble-custom-input');
-      const pendingVal = input ? input.value.trim() : '';
-      if (pendingVal && !state.bubbleDraftTags.some(t => t.toLowerCase() === pendingVal.toLowerCase())) {
-        state.bubbleDraftTags.push(pendingVal);
-      }
-
-      const { year, month, day, iso } = state.bubbleTarget;
-      if (state.bubbleDraftTags.length > 0) {
-        state.centerTagsData[iso] = [...state.bubbleDraftTags];
-      } else {
-        delete state.centerTagsData[iso];
-      }
-      saveAllToStorage();
-
-      animateBubbleClose(() => {
-        state.selectedYear = year;
-        state.selectedMonth = month;
-        state.selectedDay = day;
-        state.lastZoomedIso = iso;
-        renderCalendarGrid();
-        renderLuciaHeaderPanel();
-      });
-    }
-
-    function clearAllBubbleTags() {
-      state.bubbleDraftTags = [];
-      const input = document.getElementById('bubble-custom-input');
-      if (input) input.value = '';
-      renderBubbleActiveTags();
-      renderBubblePresets();
-    }
-
-    // -----------------------------------------------------------------------
-    // 6. PANEL DE LUCÍA
-    // -----------------------------------------------------------------------
-    function renderLuciaHeaderPanel() {
-      const y = state.selectedYear;
-      const m = state.selectedMonth;
-      const d = state.selectedDay;
-      const isoKey = formatIsoKey(y, m, d);
-
-      const titleEl = document.getElementById('selected-day-title');
-      const scheduleEl = document.getElementById('selected-day-schedule');
-      if (!titleEl || !scheduleEl) return;
-
-      const dateObj = new Date(y, m, d, 12, 0, 0);
-      const weekdayName = new Intl.DateTimeFormat('es-ES', { weekday: 'long' }).format(dateObj);
-      const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(dateObj);
-
-      titleEl.textContent = `Lucía — ${weekdayName.charAt(0).toUpperCase() + weekdayName.slice(1)}, ${d} de ${monthName}`;
-
-      const routine = getDayRoutineInfo(y, m, d);
-      const tags = getDayTags(isoKey);
-      const extraTagsHtml = tags.map(t =>
-        `<span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-forest-100 text-forest-800 border border-forest-200">${escapeHtml(t)}</span>`
-      ).join('');
-
-      scheduleEl.innerHTML = `
-        <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${routine.badgeClass}">${escapeHtml(routine.activity)}</span>
-        ${extraTagsHtml}
-      `;
-
-      const menu = getMenuForDate(y, m, d);
-      document.getElementById('xl-desayuno').textContent = menu.d || '--';
-      document.getElementById('xl-almuerzo').textContent = menu.a || '--';
-      document.getElementById('xl-cole').textContent = menu.cole || '--';
-      document.getElementById('xl-merienda').textContent = menu.m || '--';
-      document.getElementById('xl-cena').textContent = menu.c || '--';
-
-      const isReady = !!state.backpackData[isoKey];
-      const btnBackpack = document.getElementById('btn-backpack-toggle');
-      if (btnBackpack) {
-        if (isReady) {
-          btnBackpack.className = 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer bg-emerald-600 text-white';
-          btnBackpack.innerHTML = '<span>✅</span><span>En mochila</span>';
-        } else {
-          btnBackpack.className = 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300';
-          btnBackpack.innerHTML = '<span>⬜</span><span>Mochila</span>';
-        }
-      }
-
-      const tasks = state.tasksData[isoKey] || [];
-      const tasksContainer = document.getElementById('xl-tasks-list');
-      if (!tasksContainer) return;
-
-      if (tasks.length === 0) {
-        tasksContainer.innerHTML = `<div class="text-slate-400 italic text-xs">Sin tareas para este día.</div>`;
-      } else {
-        tasksContainer.innerHTML = tasks.map(t => `
-          <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1 border border-forest-100">
-            <button type="button" onclick="toggleTaskDone('${isoKey}', '${t.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer">
-              <span class="text-xs shrink-0">${t.done ? '☑️' : '⬜'}</span>
-              <span class="${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'} truncate">${escapeHtml(t.text)}</span>
-            </button>
-            <button type="button" onclick="deleteTask('${isoKey}', '${t.id}')" class="text-xs text-rose-500 hover:text-rose-700 px-1 py-0.5 rounded hover:bg-rose-50 cursor-pointer shrink-0" title="Borrar tarea">
-              ✕
-            </button>
-          </div>
-        `).join('');
-      }
-    }
-
-    function toggleBackpack() {
-      const isoKey = formatIsoKey(state.selectedYear, state.selectedMonth, state.selectedDay);
-      state.backpackData[isoKey] = !state.backpackData[isoKey];
-      saveAllToStorage();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-    }
-
-    function toggleTaskDone(isoKey, taskId) {
-      const list = state.tasksData[isoKey] || [];
-      const item = list.find(t => t.id === taskId);
-      if (item) {
-        item.done = !item.done;
-        saveAllToStorage();
-        renderLuciaHeaderPanel();
-        renderCalendarGrid();
-        if (state.editingIsoKey) {
-          renderModalTasksList();
-        }
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 7. METEOROLOGÍA LAS ROZAS DE MADRID (OPEN-METEO CON RESPALDO SEGURO)
-    // -----------------------------------------------------------------------
-    function decodeWeatherCode(code) {
-      if (code === 0) {
-        return {
-          label: 'Despejado',
-          colorClass: 'text-amber-400',
-          isRain: false,
-          isCloudy: false,
-          svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full"><circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity="0.25"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>`
-        };
-      }
-      if (code >= 1 && code <= 2) {
-        return {
-          label: 'Intervalos nubosos',
-          colorClass: 'text-amber-300',
-          isRain: false,
-          isCloudy: false,
-          svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><circle cx="10" cy="10" r="3.5" class="text-amber-400" fill="currentColor" fill-opacity="0.3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.2 13a3 3 0 0 0 .8 6Z" class="text-slate-200" fill="currentColor" fill-opacity="0.25"/></svg>`
-        };
-      }
-      if (code === 3 || code === 45 || code === 48) {
-        return {
-          label: 'Nublado',
-          colorClass: 'text-slate-300',
-          isRain: false,
-          isCloudy: true,
-          svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><path d="M6.5 19h11a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 11.2 4 4 0 0 0 6.5 19Z" fill="currentColor" fill-opacity="0.25"/></svg>`
-        };
-      }
-      return {
-        label: 'Lluvia',
-        colorClass: 'text-sky-400',
-        isRain: true,
-        isCloudy: true,
-        svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><path d="M6.5 16h11a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 8.2 4 4 0 0 0 6.5 16Z" class="text-slate-200" fill="currentColor" fill-opacity="0.2"/><path stroke-linecap="round" d="M8 19v2m4-2v2m4-2v2" class="text-sky-400"/></svg>`
-      };
-    }
-
-    function computeClothingAdvice(t08, t11, maxRainProb, code11) {
-      const info11 = decodeWeatherCode(code11);
-      const rainAlert = maxRainProb > 35 || info11.isRain;
-      let text = '';
-      let emoji = '🧥';
-
-      if (t08 <= 9 && t11 >= 15) {
-        text = 'Capas: abrigo a las 08:00 y sudadera o manga larga en el recreo.';
-        emoji = '🧅';
-      } else if (t11 < 11) {
-        text = 'Frío: abrigo de invierno, jersey y cuello.';
-        emoji = '🧣';
-      } else if (t11 < 16) {
-        text = info11.isCloudy
-          ? 'Fresco y nublado: abrigo o cazadora entretiempo con sudadera.'
-          : 'Fresco a primera hora y agradable al sol: chaqueta entretiempo.';
-        emoji = '🧥';
-      } else if (t11 < 22) {
-        text = 'Templado: chaqueta ligera al salir y manga larga.';
-        emoji = '👕';
-      } else {
-        text = 'Cálido: ropa fresca, gorra y agua.';
-        emoji = '🧢';
-      }
-
-      if (rainAlert) {
-        text += ` Lluvia ${maxRainProb}%: chubasquero y calzado de agua.`;
-        emoji = '☔';
-      }
-      return { text, emoji };
-    }
-
-    function renderWeatherForSelectedDay() {
-      const targetIso = formatIsoKey(state.selectedYear, state.selectedMonth, state.selectedDay);
-      const todayParts = getMadridNowParts();
-      const isToday = targetIso === todayParts.isoDate;
-      const routine = getDayRoutineInfo(state.selectedYear, state.selectedMonth, state.selectedDay);
-      const exitHour = routine.exitHour;
-
-      if (!state.weatherHourly || !Array.isArray(state.weatherHourly.time)) {
-        const fallback = computeClothingAdvice(8, 12, 15, 1);
-        document.getElementById('weather-main-temp').textContent = '10°';
-        document.getElementById('weather-main-desc').textContent = 'Intervalos nubosos';
-        document.getElementById('weather-rain-badge').textContent = '💧 15%';
-        document.getElementById('clothing-emoji').textContent = fallback.emoji;
-        document.getElementById('clothing-advice').textContent = fallback.text;
-        return;
-      }
-
-      const times = state.weatherHourly.time;
-      const getSlot = (hourNum) => {
-        const hh = String(hourNum).padStart(2, '0');
-        const idx = times.indexOf(`${targetIso}T${hh}:00`);
-        if (idx === -1) return null;
-        return {
-          temp: Math.round(state.weatherHourly.temperature_2m[idx]),
-          rain: state.weatherHourly.precipitation_probability[idx] ?? 0,
-          code: state.weatherHourly.weathercode[idx] ?? 0
-        };
-      };
-
-      const s08 = getSlot(8);
-      const s09 = getSlot(9);
-      const s11 = getSlot(11);
-      const sExit = getSlot(exitHour);
-
-      if (!s08 || !s11) {
-        document.getElementById('weather-main-temp').textContent = '--°';
-        document.getElementById('weather-main-desc').textContent = `Día ${state.selectedDay}`;
-        document.getElementById('weather-rain-badge').textContent = '💧 +16d';
-        document.getElementById('clothing-emoji').textContent = '📅';
-        document.getElementById('clothing-advice').textContent = 'Previsión horaria disponible hasta 16 días desde hoy.';
-        return;
-      }
-
-      let dailyRainMax = 0;
-      if (state.weatherDaily && Array.isArray(state.weatherDaily.time)) {
-        const dIdx = state.weatherDaily.time.indexOf(targetIso);
-        if (dIdx !== -1) {
-          dailyRainMax = state.weatherDaily.precipitation_probability_max[dIdx] ?? 0;
-        }
-      }
-
-      const maxRain = Math.max(
-        s08.rain,
-        s09 ? s09.rain : 0,
-        s11.rain,
-        sExit ? sExit.rain : 0,
-        dailyRainMax
-      );
-
-      let mainTemp = s11.temp;
-      let mainCode = s11.code;
-      let descPrefix = `Día ${state.selectedDay}`;
-
-      if (isToday && state.weatherCurrent) {
-        mainTemp = Math.round(state.weatherCurrent.temperature_2m);
-        mainCode = state.weatherCurrent.weathercode;
-        descPrefix = 'Actual';
-      }
-
-      const mainWeather = decodeWeatherCode(mainCode);
-      const iconEl = document.getElementById('weather-main-icon');
-      iconEl.className = `w-8 h-8 flex items-center justify-center ${mainWeather.colorClass}`;
-      iconEl.innerHTML = mainWeather.svg;
-
-      document.getElementById('weather-main-temp').textContent = `${mainTemp}°`;
-      document.getElementById('weather-main-desc').textContent = `${descPrefix} · ${mainWeather.label}`;
-      document.getElementById('weather-rain-badge').textContent = `💧 ${maxRain}%`;
-
-      const slots = [
-        { label: '08:00', data: s08, highlight: false },
-        { label: '09:00', data: s09 || s08, highlight: false },
-        { label: '11:00 Recreo', data: s11, highlight: true },
-        { label: `${exitHour}:00 Salida`, data: sExit || s11, highlight: false }
-      ];
-
-      document.getElementById('weather-slots-container').innerHTML = slots.map(slot => {
-        const w = decodeWeatherCode(slot.data.code);
-        const borderClass = slot.highlight ? 'border-amber-400/60 bg-slate-800' : 'border-slate-700/70 bg-slate-800/85';
-        const titleClass = slot.highlight ? 'text-amber-300' : 'text-slate-400';
-        return `
-          <div class="${borderClass} border rounded-xl p-1 flex flex-col items-center justify-center text-center">
-            <div class="text-[10px] font-bold ${titleClass} truncate w-full">${slot.label}</div>
-            <div class="flex items-center gap-1">
-              <span class="w-3.5 h-3.5 ${w.colorClass} inline-block">${w.svg}</span>
-              <span class="text-xs sm:text-sm font-extrabold tabular-nums">${slot.data.temp}°</span>
-            </div>
-            <div class="text-[10px] font-semibold text-sky-300">💧 ${slot.data.rain}%</div>
-          </div>
-        `;
-      }).join('');
-
-      const advice = computeClothingAdvice(s08.temp, s11.temp, maxRain, s11.code);
-      document.getElementById('clothing-emoji').textContent = advice.emoji;
-      document.getElementById('clothing-advice').textContent = advice.text;
-    }
-
-    async function fetchLasRozasWeather() {
-      const url = 'https://api.open-meteo.com/v1/forecast?latitude=40.4917&longitude=-3.8733&current=temperature_2m,weathercode,precipitation_probability&hourly=temperature_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&timezone=Europe%2FMadrid&forecast_days=16';
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error('Respuesta meteo no OK');
-        const data = await res.json();
-        state.weatherCurrent = data.current || null;
-        state.weatherHourly = data.hourly || null;
-        state.weatherDaily = data.daily || null;
-        renderWeatherForSelectedDay();
-      } catch (_) {
-        renderWeatherForSelectedDay();
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 8. ADJUNTAR MENÚ (.PDF / ARCHIVO / IMAGEN) Y PROCESAR CON REGLAS
-    // -----------------------------------------------------------------------
-    function triggerMenuFileUpload() {
-      const input = document.getElementById('menu-file-input');
-      if (!input) return;
-      input.value = '';
-      input.click();
-    }
-
-    async function extractMealLinesFromFile(file) {
-      if (!file) return [];
-      const lowerName = (file.name || '').toLowerCase();
-      const mimeType = (file.type || '').toLowerCase();
-
-      if (mimeType.startsWith('text/') || lowerName.endsWith('.txt') || lowerName.endsWith('.csv') || lowerName.endsWith('.json')) {
-        const rawText = await file.text();
-        if (lowerName.endsWith('.json')) {
-          try {
-            const parsed = JSON.parse(rawText);
-            const lines = [];
-            const walk = (node) => {
-              if (!node) return;
-              if (typeof node === 'string' && node.trim().length > 2) lines.push(node.trim());
-              else if (Array.isArray(node)) node.forEach(walk);
-              else if (typeof node === 'object') Object.values(node).forEach(walk);
-            };
-            walk(parsed);
-            if (lines.length > 0) return lines;
-          } catch (_) {}
-        }
-        return rawText
-          .split(/\r?\n/)
-          .map(l => l.trim())
-          .filter(l => l.length >= 4);
-      }
-
-      if (mimeType === 'application/pdf' || lowerName.endsWith('.pdf')) {
-        if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === 'function') {
-          try {
-            if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
-              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-            }
-            const buffer = await file.arrayBuffer();
-            const doc = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-            const extracted = [];
-            for (let p = 1; p <= doc.numPages; p++) {
-              const page = await doc.getPage(p);
-              const content = await page.getTextContent();
-              const pageText = content.items.map(it => (it && typeof it.str === 'string' ? it.str : '')).join(' ');
-              pageText
-                .split(/\s{2,}|\n/)
-                .map(s => s.replace(/\s+/g, ' ').trim())
-                .filter(s => s.length >= 4)
-                .forEach(s => extracted.push(s));
-            }
-            return extracted;
-          } catch (_) {
-            return [];
-          }
-        }
-      }
-
-      return [];
-    }
-
-    async function handleMenuFileUpload(event) {
-      const file = event && event.target && event.target.files && event.target.files[0];
-      if (!file) return;
-
-      let hash = 0;
-      const seedSource = `${file.name}-${file.size}`;
-      for (let i = 0; i < seedSource.length; i++) {
-        hash = (hash * 31 + seedSource.charCodeAt(i)) % 997;
-      }
-
-      const extractedLines = await extractMealLinesFromFile(file);
-      const targetYear = state.viewYear;
-      const targetMonth = state.viewMonth;
-      const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const iso = formatIsoKey(targetYear, targetMonth, d);
-        const dow = new Date(targetYear, targetMonth, d, 12, 0, 0).getDay();
-        const isWeekend = (dow === 0 || dow === 6);
-        const overrideMeal = (!isWeekend && extractedLines.length > 0)
-          ? extractedLines[(d - 1 + hash) % extractedLines.length]
-          : null;
-        state.menuData[iso] = generateBalancedDayMenu(d, isWeekend, overrideMeal, hash + d);
-      }
-
-      saveAllToStorage();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-
-      openBackupModal();
-      const feedback = document.getElementById('backup-feedback');
-      if (feedback) {
-        feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
-        feedback.textContent = extractedLines.length > 0
-          ? `✅ "${file.name}" procesado (${extractedLines.length} líneas): menú mensual generado sin ensaladas ni duplicados pesados/procesados.`
-          : `✅ "${file.name}" adjuntado: menú mensual generado con las reglas del hogar.`;
-        feedback.classList.remove('hidden');
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 9. EDICIÓN DE DÍA, TAREAS Y DICTADO POR VOZ (es-ES)
-    // -----------------------------------------------------------------------
-    let recognition = null;
-    let isRecording = false;
-
-    function initSpeechRecognition() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return;
-
-      try {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'es-ES';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onstart = () => {
-          isRecording = true;
-          const btn = document.getElementById('btn-voice-dictate');
-          const lbl = document.getElementById('mic-label');
-          const status = document.getElementById('voice-status');
-          if (btn) btn.classList.add('mic-recording');
-          if (lbl) lbl.textContent = 'Parar';
-          if (status) {
-            status.classList.remove('hidden');
-            status.textContent = '🎙️ Escuchando... habla ahora en español.';
-          }
-        };
-
-        recognition.onresult = (event) => {
-          const transcript = event && event.results && event.results[0] && event.results[0][0]
-            ? event.results[0][0].transcript
-            : '';
-          if (transcript && transcript.trim() && state.editingIsoKey) {
-            const clean = transcript.trim().charAt(0).toUpperCase() + transcript.trim().slice(1);
-            addTaskToIsoKey(state.editingIsoKey, clean);
-          }
-        };
-
-        recognition.onerror = (event) => {
-          const status = document.getElementById('voice-status');
-          if (status) {
-            status.classList.remove('hidden');
-            status.textContent = `⚠️ Voz no disponible (${event.error || 'error'}). Puedes escribir la tarea.`;
-          }
-        };
-
-        recognition.onend = () => {
-          isRecording = false;
-          const btn = document.getElementById('btn-voice-dictate');
-          const lbl = document.getElementById('mic-label');
-          const status = document.getElementById('voice-status');
-          if (btn) btn.classList.remove('mic-recording');
-          if (lbl) lbl.textContent = 'Voz';
-          if (status) {
-            setTimeout(() => status.classList.add('hidden'), 2400);
-          }
-        };
-      } catch (_) {
-        recognition = null;
-      }
-    }
-
-    function toggleVoiceRecognition() {
-      const status = document.getElementById('voice-status');
-      if (!recognition) {
-        if (status) {
-          status.classList.remove('hidden');
-          status.textContent = '⚠️ Este navegador no soporta dictado por voz. Escribe la tarea.';
-        }
-        return;
-      }
-      if (isRecording) {
-        recognition.stop();
-      } else {
-        try {
-          recognition.start();
-        } catch (_) {}
-      }
-    }
-
-    function openEditModal(year, monthZeroIdx, day, autoStartVoice = false) {
-      const isoKey = formatIsoKey(year, monthZeroIdx, day);
-      state.editingIsoKey = isoKey;
-
-      const dateObj = new Date(year, monthZeroIdx, day, 12, 0, 0);
-      const label = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateObj);
-      document.getElementById('modal-day-title').textContent =
-        `Editar · ${label.charAt(0).toUpperCase() + label.slice(1)}`;
-
-      const menu = getMenuForDate(year, monthZeroIdx, day);
-      document.getElementById('edit-desayuno').value = menu.d || '';
-      document.getElementById('edit-almuerzo').value = menu.a || '';
-      document.getElementById('edit-cole').value = menu.cole || '';
-      document.getElementById('edit-merienda').value = menu.m || '';
-      document.getElementById('edit-cena').value = menu.c || '';
-      document.getElementById('new-task-input').value = '';
-
-      renderModalTasksList();
-      document.getElementById('edit-modal').classList.remove('hidden');
-
-      if (autoStartVoice) {
-        setTimeout(() => toggleVoiceRecognition(), 120);
-      }
-    }
-
-    function closeEditModal() {
-      if (isRecording && recognition) {
-        try { recognition.stop(); } catch (_) {}
-      }
-      state.editingIsoKey = null;
-      document.getElementById('edit-modal').classList.add('hidden');
-    }
-
-    function renderModalTasksList() {
-      const isoKey = state.editingIsoKey;
-      const container = document.getElementById('modal-tasks-list');
-      if (!isoKey || !container) return;
-
-      const tasks = state.tasksData[isoKey] || [];
-      if (tasks.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-400 italic py-1">No hay tareas apuntadas para este día.</div>`;
-        return;
-      }
-
-      container.innerHTML = tasks.map(t => `
-        <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-          <button type="button" onclick="toggleTaskDone('${isoKey}', '${t.id}')" class="flex items-center gap-2 text-left flex-1 cursor-pointer">
-            <span>${t.done ? '☑️' : '⬜'}</span>
-            <span class="text-sm ${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'}">${escapeHtml(t.text)}</span>
-          </button>
-          <button type="button" onclick="deleteTask('${isoKey}', '${t.id}')" class="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer" title="Eliminar tarea">
-            🗑️
-          </button>
-        </div>
-      `).join('');
-    }
-
-    function addTaskFromInput() {
-      const input = document.getElementById('new-task-input');
-      if (!input || !state.editingIsoKey) return;
-      const text = input.value.trim();
-      if (!text) return;
-      addTaskToIsoKey(state.editingIsoKey, text);
-      input.value = '';
-    }
-
-    function addTaskToIsoKey(isoKey, text) {
-      if (!state.tasksData[isoKey]) {
-        state.tasksData[isoKey] = [];
-      }
-      state.tasksData[isoKey].push({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        text,
-        done: false
-      });
-      saveAllToStorage();
-      renderModalTasksList();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-    }
-
-    function deleteTask(isoKey, taskId) {
-      if (!state.tasksData[isoKey]) return;
-      state.tasksData[isoKey] = state.tasksData[isoKey].filter(t => t.id !== taskId);
-      saveAllToStorage();
-      renderModalTasksList();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-    }
-
-    function saveDayEdits() {
-      const isoKey = state.editingIsoKey;
-      if (!isoKey) return;
-
-      const pending = document.getElementById('new-task-input').value.trim();
-      if (pending) {
-        addTaskToIsoKey(isoKey, pending);
-      }
-
-      state.menuData[isoKey] = {
-        d: sanitizeWithoutSalads(document.getElementById('edit-desayuno').value.trim()),
-        a: sanitizeWithoutSalads(document.getElementById('edit-almuerzo').value.trim()),
-        cole: sanitizeWithoutSalads(document.getElementById('edit-cole').value.trim()),
-        m: sanitizeWithoutSalads(document.getElementById('edit-merienda').value.trim()),
-        c: sanitizeWithoutSalads(document.getElementById('edit-cena').value.trim())
-      };
-
-      saveAllToStorage();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-      closeEditModal();
-    }
-
-    // -----------------------------------------------------------------------
-    // 10. COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR / RESTAURAR)
-    // -----------------------------------------------------------------------
-    function buildBackupPayload() {
-      return {
-        app: 'LuciaLasRozasDashboard',
-        exportedAt: new Date().toISOString(),
-        menuData: state.menuData,
-        tasksData: state.tasksData,
-        backpackData: state.backpackData,
-        centerTagsData: state.centerTagsData
-      };
-    }
-
-    function openBackupModal() {
-      const feedback = document.getElementById('backup-feedback');
-      if (feedback) feedback.classList.add('hidden');
-      const ta = document.getElementById('backup-textarea');
-      if (ta) {
-        ta.value = JSON.stringify(buildBackupPayload(), null, 2);
-      }
-      document.getElementById('backup-modal').classList.remove('hidden');
-    }
-
-    function closeBackupModal() {
-      document.getElementById('backup-modal').classList.add('hidden');
-    }
-
-    function downloadBackupJson() {
-      try {
-        const content = JSON.stringify(buildBackupPayload(), null, 2);
-        const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `copia-lucia-las-rozas-${getMadridNowParts().isoDate}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-        const feedback = document.getElementById('backup-feedback');
-        if (feedback) {
-          feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
-          feedback.textContent = '✅ Copia de seguridad descargada.';
-          feedback.classList.remove('hidden');
-        }
-      } catch (_) {}
-    }
-
-    function copyBackupToClipboard() {
-      const ta = document.getElementById('backup-textarea');
-      const feedback = document.getElementById('backup-feedback');
-      if (!ta) return;
-      ta.select();
-      try {
-        document.execCommand('copy');
-        if (feedback) {
-          feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
-          feedback.textContent = '📋 Copia copiada al portapapeles.';
-          feedback.classList.remove('hidden');
-        }
-      } catch (_) {}
-    }
-
-    function importBackupFromTextarea() {
-      const feedback = document.getElementById('backup-feedback');
-      try {
-        const raw = document.getElementById('backup-textarea').value;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Formato de copia no válido.');
-        }
-
-        if (parsed.menuData && typeof parsed.menuData === 'object') {
-          state.menuData = parsed.menuData;
-        } else {
-          Object.entries(parsed).forEach(([key, val]) => {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(key) && val && typeof val === 'object') {
-              state.menuData[key] = val;
-            }
-          });
-        }
-
-        if (parsed.tasksData && typeof parsed.tasksData === 'object') {
-          state.tasksData = parsed.tasksData;
-        }
-        if (parsed.backpackData && typeof parsed.backpackData === 'object') {
-          state.backpackData = parsed.backpackData;
-        }
-        if (parsed.centerTagsData && typeof parsed.centerTagsData === 'object') {
-          const normalized = {};
-          Object.entries(parsed.centerTagsData).forEach(([k, v]) => {
-            const list = normalizeTagsList(v);
-            if (list.length > 0) normalized[k] = list;
-          });
-          state.centerTagsData = normalized;
-        }
-
-        saveAllToStorage();
-        renderLuciaHeaderPanel();
-        renderCalendarGrid();
-
-        if (feedback) {
-          feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
-          feedback.textContent = '✅ Copia restaurada correctamente.';
-          feedback.classList.remove('hidden');
-        }
-      } catch (err) {
-        if (feedback) {
-          feedback.className = 'p-3 rounded-xl text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300';
-          feedback.textContent = `❌ ${err.message}`;
-          feedback.classList.remove('hidden');
-        }
-      }
-    }
-
-    function resetAllDefaultData() {
-      state.menuData = buildInitialMenuMap();
-      state.tasksData = {};
-      state.backpackData = {};
-      state.centerTagsData = {};
-      saveAllToStorage();
-      openBackupModal();
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-
-      const feedback = document.getElementById('backup-feedback');
-      if (feedback) {
-        feedback.className = 'p-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300';
-        feedback.textContent = '🔄 Datos base restaurados.';
-        feedback.classList.remove('hidden');
-      }
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // -----------------------------------------------------------------------
-    // 11. INICIALIZACIÓN GARANTIZADA DE AMBAS MITADES
-    // -----------------------------------------------------------------------
-    function initDashboard() {
-      loadFromStorage();
-      initSpeechRecognition();
-
-      const today = getMadridNowParts();
-      state.viewYear = today.year;
-      state.viewMonth = today.month;
-      state.selectedYear = today.year;
-      state.selectedMonth = today.month;
-      state.selectedDay = today.day;
-
-      updateMadridClock();
-      setInterval(updateMadridClock, 1000);
-
-      renderLuciaHeaderPanel();
-      renderCalendarGrid();
-      renderWeatherForSelectedDay();
-      fetchLasRozasWeather();
-      setInterval(fetchLasRozasWeather, 30 * 60 * 1000);
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initDashboard);
-    } else {
-      initDashboard();
-    }
-  </script>
+​<div class="safe-viewport flex flex-col">
+<!-- Contenedor principal 50/50 en apaisado -->
+<div class="max-w-[1800px] w-full mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+​<!-- ================================================================= -->
+<!-- COLUMNA IZQUIERDA (50%): METEO DESLIZABLE + FICHA DE LUCÍA      -->
+<!-- ================================================================= -->
+<section class="lg:col-span-6 flex flex-col gap-2 min-h-0">
+​<!-- Cabecera meteorológica optimizada y deslizable para cambiar de día -->
+<div
+id="weather-swipe-panel"
+class="swipe-day-panel bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-2.5 sm:p-3 shadow-sm shrink-0 cursor-grab active:cursor-grabbing"
+title="Desliza a izquierda o derecha para cambiar de día"
+>
+<div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-700/70">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+Las Rozas
+</span>
+<span id="madrid-date" class="text-xs font-medium text-slate-300 capitalize truncate">
+Cargando fecha...
+</span>
+</div>
+<div id="madrid-clock" class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
+08:00:00
+</div>
+</div>
+​<div class="text-right flex flex-col items-end shrink-0">
+<div class="flex items-center gap-1.5">
+<div id="weather-main-icon" class="w-8 h-8 flex items-center justify-center text-amber-400">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full">
+<circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity="0.25" />
+<path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+</svg>
+</div>
+<div id="weather-main-temp" class="text-2xl sm:text-3xl font-extrabold tabular-nums leading-none">
+10°
+</div>
+</div>
+<div class="flex items-center gap-1.5 mt-1">
+<span id="weather-main-desc" class="text-[11px] font-semibold text-sky-300">
+Cargando...
+</span>
+<span id="weather-rain-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
+💧 --%
+</span>
+</div>
+</div>
+</div>
+​<!-- Franjas horarias clave del día -->
+<div class="grid grid-cols-4 gap-1.5 my-1.5" id="weather-slots-container">
+<div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
+<div class="text-[10px] font-bold text-slate-400">08:00</div>
+<div class="text-xs sm:text-sm font-extrabold">--°</div>
+<div class="text-[10px] text-sky-300">💧 --%</div>
+</div>
+<div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
+<div class="text-[10px] font-bold text-slate-400">09:00</div>
+<div class="text-xs sm:text-sm font-extrabold">--°</div>
+<div class="text-[10px] text-sky-300">💧 --%</div>
+</div>
+<div class="bg-slate-800/90 border border-amber-500/40 rounded-xl p-1 text-center">
+<div class="text-[10px] font-bold text-amber-300">11:00 Recreo</div>
+<div class="text-xs sm:text-sm font-extrabold">--°</div>
+<div class="text-[10px] text-sky-300">💧 --%</div>
+</div>
+<div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1 text-center">
+<div class="text-[10px] font-bold text-slate-400">17:00 Salida</div>
+<div class="text-xs sm:text-sm font-extrabold">--°</div>
+<div class="text-[10px] text-sky-300">💧 --%</div>
+</div>
+</div>
+​<!-- Recomendación de ropa -->
+<div class="bg-amber-400/15 border border-amber-400/30 rounded-xl px-2.5 py-1 flex items-center gap-2">
+<span class="text-base shrink-0" id="clothing-emoji">🧥</span>
+<div id="clothing-advice" class="text-[11px] sm:text-xs font-semibold text-white leading-snug">
+Calculando recomendación...
+</div>
+</div>
+</div>
+​<!-- Tarjeta principal de Lucía para el día seleccionado -->
+<div class="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex flex-col justify-between overflow-y-auto">
+​<!-- Cabecera con botón Editar en esquina superior derecha -->
+<div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+<div class="flex items-start gap-2 min-w-0 flex-1">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-forest-600 text-white font-black text-base shrink-0 mt-0.5">
+L
+</span>
+<div class="min-w-0 flex-1">
+<h1 id="selected-day-title" class="text-sm sm:text-lg font-black text-slate-900 truncate">
+Lucía — Sábado, 28 de noviembre
+</h1>
+<div id="selected-day-schedule" class="text-xs font-bold text-forest-700 flex items-center gap-1.5 mt-1 flex-wrap">
+<!-- Estado de festivo / extraescolar / salida / etiquetas -->
+</div>
+</div>
+</div>
+​<button
+id="btn-card-edit"
+type="button"
+onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 transition cursor-pointer shrink-0"
+title="Editar comidas y tareas del día"
+>
+<span>✏️</span>
+<span>Editar</span>
+</button>
+</div>
+​<!-- Desayuno y Almuerzo Recreo -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2">
+<div class="bg-amber-50/75 rounded-xl p-2.5 border border-amber-200/80 flex flex-col justify-between">
+<span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/75 px-2 py-0.5 rounded-full self-start">
+☀️ Desayuno
+</span>
+<div id="xl-desayuno" class="text-base sm:text-lg font-black text-slate-900 mt-1 leading-tight">
+Tostada aceite
+</div>
+</div>
+​<div class="bg-sky-50/75 rounded-xl p-2.5 border border-sky-200/80 flex flex-col justify-between">
+<div class="flex items-center justify-between gap-2">
+<span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 bg-sky-200/75 px-2 py-0.5 rounded-full">
+🎒 Almuerzo (11:00)
+</span>
+<button
+id="btn-backpack-toggle"
+type="button"
+onclick="toggleBackpack()"
+class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer"
+>
+<!-- Estado dinámico -->
+</button>
+</div>
+<div id="xl-almuerzo" class="text-base sm:text-lg font-black text-slate-900 mt-1 leading-tight">
+Uvas queso anacardos
+</div>
+</div>
+</div>
+​<!-- Comida, Merienda y Cena -->
+<div class="bg-slate-50 rounded-xl p-2 border border-slate-200/80 grid grid-cols-3 gap-2 text-xs my-1">
+<div class="border-r border-slate-200 pr-2">
+<div class="font-extrabold text-slate-500 uppercase text-[10px] tracking-wider">🍽️ Comida</div>
+<div id="xl-cole" class="font-semibold text-slate-800 mt-0.5 leading-snug">--</div>
+</div>
+<div class="border-r border-slate-200 pr-2">
+<div class="font-extrabold text-slate-500 uppercase text-[10px] tracking-wider">🥪 Merienda</div>
+<div id="xl-merienda" class="font-semibold text-slate-800 mt-0.5 leading-snug">--</div>
+</div>
+<div>
+<div class="font-extrabold text-forest-700 uppercase text-[10px] tracking-wider">🌙 Cena</div>
+<div id="xl-cena" class="font-bold text-forest-800 mt-0.5 leading-snug">--</div>
+</div>
+</div>
+​<!-- Tareas y Notas del Día -->
+<div class="bg-forest-50/65 rounded-xl p-2 border border-forest-200/70 mt-1 flex-1 min-h-[58px] flex flex-col justify-between">
+<div class="flex items-center justify-between mb-1">
+<span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas</span>
+<button
+type="button"
+onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
+>
++ Añadir
+</button>
+</div>
+<div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-20 text-xs">
+<!-- Tareas dinámicas -->
+</div>
+</div>
+​</div>
+</section>
+​<!-- ================================================================= -->
+<!-- COLUMNA DERECHA (50%): CALENDARIO MENSUAL + ADJUNTAR MENÚ + COPIA  -->
+<!-- ================================================================= -->
+<section class="lg:col-span-6 bg-white rounded-2xl p-2.5 sm:p-3 shadow-sm border border-slate-200 flex flex-col min-h-0">
+​<!-- Barra superior del calendario -->
+<div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-1.5 border-b border-slate-100 shrink-0">
+<div class="flex items-center gap-1">
+<button
+type="button"
+onclick="changeMonth(-1)"
+class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs flex items-center justify-center transition cursor-pointer"
+title="Mes anterior"
+>
+◀
+</button>
+<h2 id="calendar-month-title" class="text-sm font-black text-slate-900 min-w-[132px] text-center capitalize">
+Noviembre 2026
+</h2>
+<button
+type="button"
+onclick="changeMonth(1)"
+class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs flex items-center justify-center transition cursor-pointer"
+title="Mes siguiente"
+>
+▶
+</button>
+<button
+type="button"
+onclick="goToToday()"
+class="ml-0.5 px-2 py-1 rounded-lg bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-extrabold text-xs transition cursor-pointer"
+>
+Hoy
+</button>
+</div>
+​<div class="flex items-center gap-1.5">
+<input
+id="menu-file-input"
+type="file"
+accept=".pdf,application/pdf,image/*,.txt,.csv,.json"
+class="hidden"
+onchange="handleMenuFileUpload(event)"
+/>
+<button
+type="button"
+onclick="triggerMenuFileUpload()"
+class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-bold text-xs transition cursor-pointer"
+>
+<span>📎</span>
+<span>Menú</span>
+</button>
+​<button
+type="button"
+onclick="openBackupModal()"
+class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
+title="Copia de seguridad"
+>
+<span>💾</span>
+<span>Copia</span>
+</button>
+</div>
+</div>
+​<!-- Cabecera días de la semana -->
+<div class="grid grid-cols-7 gap-1.5 mb-1 text-center shrink-0">
+<div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Lun</div>
+<div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mar</div>
+<div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mié</div>
+<div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Jue</div>
+<div class="py-0.5 rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Vie</div>
+<div class="py-0.5 rounded-md bg-amber-200/90 text-[10px] font-extrabold text-amber-950 uppercase">Sáb</div>
+<div class="py-0.5 rounded-md bg-amber-200/90 text-[10px] font-extrabold text-amber-950 uppercase">Dom</div>
+</div>
+​<!-- Cuadrícula del calendario mensual -->
+<div id="calendar-grid" class="grid grid-cols-7 gap-1.5 flex-1 min-h-0 overflow-y-auto p-0.5">
+<!-- Celdas generadas por JavaScript -->
+</div>
+</section>
+​</div>
+</div>
+​<!-- ================================================================= -->
+<!-- BURBUJA ANIMADA PARA MÚLTIPLES ELEMENTOS EN CADA DÍA DEL CALENDARIO -->
+<!-- ================================================================= -->
+<div
+id="bubble-backdrop"
+onclick="animateBubbleClose()"
+class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-[2px] transition-opacity duration-200"
+​</div>
+​<div
+id="bubble-modal"
+class="bubble-modal-shell hidden flex flex-col justify-between"
+role="dialog"
+aria-modal="true"
+aria-labelledby="bubble-title"
+​
+​<div id="bubble-content" class="opacity-0 transition-opacity duration-150 p-4 flex flex-col justify-between h-full overflow-y-auto">
+<div>
+<div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+<div>
+<div id="bubble-date-label" class="text-[11px] font-extrabold uppercase tracking-wider text-forest-700">
+Día seleccionado
+</div>
+<h3 id="bubble-title" class="text-base font-black text-slate-900">
+Eventos y avisos del día
+</h3>
+</div>
+<button
+type="button"
+onclick="animateBubbleClose()"
+class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
+title="Cerrar"
+>
+✕
+</button>
+</div>
+​<!-- Lista de elementos ya añadidos al día -->
+<div class="mt-2.5">
+<div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+Añadidos en este día (puedes poner varios)
+</div>
+<div id="bubble-active-tags" class="flex flex-wrap gap-1.5 min-h-[28px]">
+<!-- Chips de etiquetas activas -->
+</div>
+</div>
+​<!-- Opciones rápidas (añaden al pulsar sin sacar teclado) -->
+<div class="mt-3">
+<div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+Tocar para añadir rápido
+</div>
+<div id="bubble-presets" class="flex flex-wrap gap-1.5">
+<!-- Botones generados por JS -->
+</div>
+</div>
+​<!-- Texto libre (solo abre teclado si el usuario toca el input) -->
+<div class="mt-3">
+<label for="bubble-custom-input" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+O escribir otro elemento
+</label>
+<div class="flex gap-1.5">
+<input
+id="bubble-custom-input"
+type="text"
+maxlength="28"
+placeholder="Ej. Cumpleaños, Médico, Evento..."
+class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-forest-600 focus:bg-white"
+onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomBubbleTag(); }"
+/>
+<button
+type="button"
+onclick="addCustomBubbleTag()"
+class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs cursor-pointer shrink-0"
+>
++ Sumar
+</button>
+</div>
+</div>
+</div>
+​<div class="pt-2.5 mt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+<button
+type="button"
+onclick="clearAllBubbleTags()"
+class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs cursor-pointer"
+>
+Borrar todos
+</button>
+<button
+type="button"
+onclick="saveAndCloseBubble()"
+class="px-4 py-2 rounded-xl bg-forest-600 hover:bg-forest-700 active:scale-95 text-white font-extrabold text-xs shadow-sm cursor-pointer"
+>
+Listo
+</button>
+</div>
+</div>
+</div>
+​<!-- ================================================================= -->
+<!-- MODAL 1: EDITAR DÍA, COMIDAS Y DICTADO POR VOZ (es-ES)            -->
+<!-- ================================================================= -->
+<div id="edit-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+<div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+​<div class="bg-forest-600 text-white px-5 py-3.5 flex items-center justify-between">
+<div>
+<h3 id="modal-day-title" class="text-lg font-extrabold">Editar Día</h3>
+<p class="text-xs text-forest-100">Dicta tareas por voz o escribe y ajusta las comidas de Lucía</p>
+</div>
+<button
+type="button"
+onclick="closeEditModal()"
+class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold text-lg cursor-pointer"
+>
+✕
+</button>
+</div>
+​<div class="p-5 overflow-y-auto space-y-5">
+<div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+<label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
+📌 Tareas y Recordatorios (Voz o Teclado)
+</label>
+<div class="flex gap-2">
+<input
+id="new-task-input"
+type="text"
+placeholder="Ej. Llevar malla rítmica, revisar mochila..."
+class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-forest-600"
+onkeydown="if(event.key==='Enter') addTaskFromInput()"
+/>
+<button
+id="btn-voice-dictate"
+type="button"
+onclick="toggleVoiceRecognition()"
+class="px-3.5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+title="Dictar por voz en español"
+>
+<span id="mic-icon">🎤</span>
+<span id="mic-label" class="hidden sm:inline">Voz</span>
+</button>
+<button
+type="button"
+onclick="addTaskFromInput()"
+class="px-4 py-2.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm transition cursor-pointer shrink-0"
+>
+Añadir
+</button>
+</div>
+<div id="voice-status" class="text-xs font-semibold text-rose-600 mt-1.5 hidden">
+Escuchando... habla ahora en español.
+</div>
+​<div id="modal-tasks-list" class="mt-3 space-y-2">
+<!-- Lista editable -->
+</div>
+</div>
+​<div>
+<div class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2.5">
+🍽️ Comidas de este día
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div>
+<label class="block text-xs font-bold text-amber-700 mb-1">☀️ Desayuno</label>
+<input id="edit-desayuno" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
+</div>
+<div>
+<label class="block text-xs font-bold text-sky-700 mb-1">🎒 Almuerzo Recreo (11:00)</label>
+<input id="edit-almuerzo" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
+</div>
+<div class="sm:col-span-2">
+<label class="block text-xs font-bold text-slate-600 mb-1">🍽️ Comida (Cole / Casa)</label>
+<input id="edit-cole" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-600" />
+</div>
+<div>
+<label class="block text-xs font-bold text-slate-600 mb-1">🥪 Merienda</label>
+<input id="edit-merienda" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-forest-600" />
+</div>
+<div>
+<label class="block text-xs font-bold text-forest-700 mb-1">🌙 Cena</label>
+<input id="edit-cena" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-forest-600" />
+</div>
+</div>
+</div>
+</div>
+​<div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+<button
+type="button"
+onclick="closeEditModal()"
+class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer"
+>
+Cancelar
+</button>
+<button
+type="button"
+onclick="saveDayEdits()"
+class="px-5 py-2.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+>
+Guardar Cambios
+</button>
+</div>
+</div>
+</div>
+​<!-- ================================================================= -->
+<!-- MODAL 2: COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR / MENÚ)          -->
+<!-- ================================================================= -->
+<div id="backup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+<div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+<div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
+<div>
+<h3 class="text-lg font-extrabold">Copia de Seguridad de Lucía</h3>
+<p class="text-xs text-slate-300">Descarga o restaura menús, etiquetas del calendario, mochila y tareas</p>
+</div>
+<button
+type="button"
+onclick="closeBackupModal()"
+class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold text-lg cursor-pointer"
+>
+✕
+</button>
+</div>
+​<div class="p-5 overflow-y-auto space-y-3">
+<div id="backup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+​<div class="flex flex-wrap items-center justify-between gap-2 bg-forest-50 border border-forest-200 rounded-xl p-3">
+<div class="text-xs text-forest-900 font-semibold">
+Guarda una copia completa en tu dispositivo o pega/carga un JSON de respaldo:
+</div>
+<div class="flex items-center gap-2">
+<button
+type="button"
+onclick="downloadBackupJson()"
+class="px-3 py-1.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-xs cursor-pointer"
+>
+⬇️ Descargar copia
+</button>
+<button
+type="button"
+onclick="copyBackupToClipboard()"
+class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs cursor-pointer"
+>
+📋 Copiar
+</button>
+</div>
+</div>
+​<textarea
+id="backup-textarea"
+rows="10"
+class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-forest-600"
+></textarea>
+</div>
+​<div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+<button
+type="button"
+onclick="resetAllDefaultData()"
+class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs cursor-pointer"
+>
+Restaurar datos base
+</button>
+<div class="flex items-center gap-2">
+<button
+type="button"
+onclick="closeBackupModal()"
+class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer"
+>
+Cerrar
+</button>
+<button
+type="button"
+onclick="importBackupFromTextarea()"
+class="px-5 py-2 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+>
+Restaurar copia
+</button>
+</div>
+</div>
+</div>
+</div>
+​<script>
+// -----------------------------------------------------------------------
+// 1. FESTIVOS NACIONALES, COMUNIDAD DE MADRID Y LAS ROZAS DE MADRID
+// -----------------------------------------------------------------------
+const HOLIDAYS_BY_ISO = {
+'2026-01-01': 'Año Nuevo (Festivo nacional)',
+'2026-01-06': 'Epifanía del Señor (Festivo nacional)',
+'2026-04-02': 'Jueves Santo (Comunidad de Madrid)',
+'2026-04-03': 'Viernes Santo (Festivo nacional)',
+'2026-05-01': 'Fiesta del Trabajo (Festivo nacional)',
+'2026-05-02': 'Fiesta de la Comunidad de Madrid',
+'2026-06-04': 'Corpus Christi (Festivo local Las Rozas)',
+'2026-08-15': 'Asunción de la Virgen (Festivo nacional)',
+'2026-09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
+'2026-10-12': 'Fiesta Nacional de España',
+'2026-11-02': 'Traslado Todos los Santos (Comunidad de Madrid)',
+'2026-11-09': 'La Almudena (Comunidad de Madrid)',
+'2026-12-07': 'Traslado Día de la Constitución',
+'2026-12-08': 'Inmaculada Concepción (Festivo nacional)',
+'2026-12-25': 'Natividad del Señor (Festivo nacional)',
+​'2027-01-01': 'Año Nuevo (Festivo nacional)',
+'2027-01-06': 'Epifanía del Señor (Festivo nacional)',
+'2027-03-25': 'Jueves Santo (Comunidad de Madrid)',
+'2027-03-26': 'Viernes Santo (Festivo nacional)',
+'2027-05-01': 'Fiesta del Trabajo (Festivo nacional)',
+'2027-05-02': 'Fiesta de la Comunidad de Madrid',
+'2027-05-27': 'Corpus Christi (Festivo local Las Rozas)',
+'2027-08-15': 'Asunción de la Virgen (Festivo nacional)',
+'2027-09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
+'2027-10-12': 'Fiesta Nacional de España',
+'2027-11-01': 'Todos los Santos (Festivo nacional)',
+'2027-11-09': 'La Almudena (Comunidad de Madrid)',
+'2027-12-06': 'Día de la Constitución Española',
+'2027-12-08': 'Inmaculada Concepción (Festivo nacional)',
+'2027-12-25': 'Natividad del Señor (Festivo nacional)'
+};
+​const QUICK_TAG_PRESETS = [
+'Cumpleaños',
+'Evento',
+'Médico',
+'Excursión',
+'Viaje'
+];
+​function getHolidayName(year, monthZeroIdx, day) {
+const iso = formatIsoKey(year, monthZeroIdx, day);
+if (HOLIDAYS_BY_ISO[iso]) return HOLIDAYS_BY_ISO[iso];
+const mmdd = iso.slice(5);
+const fixedHolidays = {
+'01-01': 'Año Nuevo (Festivo nacional)',
+'01-06': 'Epifanía del Señor (Festivo nacional)',
+'05-01': 'Fiesta del Trabajo (Festivo nacional)',
+'05-02': 'Fiesta de la Comunidad de Madrid',
+'08-15': 'Asunción de la Virgen (Festivo nacional)',
+'09-29': 'San Miguel Arcángel (Patrón Las Rozas)',
+'10-12': 'Fiesta Nacional de España',
+'11-01': 'Todos los Santos (Festivo nacional)',
+'11-09': 'La Almudena (Comunidad de Madrid)',
+'12-06': 'Día de la Constitución Española',
+'12-08': 'Inmaculada Concepción (Festivo nacional)',
+'12-25': 'Natividad del Señor (Festivo nacional)'
+};
+return fixedHolidays[mmdd] || null;
+}
+​// -----------------------------------------------------------------------
+// 2. PLATOS REALES DE CASA Y GENERADOR DE MENÚ (SIN ENSALADAS)
+// -----------------------------------------------------------------------
+const HOUSEHOLD_MEALS = {
+desayunosSuaves: [
+'Tostada aceite',
+'Tostada crema cacahuete o queso',
+'Yogur y circulitos',
+'Queso de burgos y jamón serrano'
+],
+desayunosLigeros: [
+'Yogur y circulitos',
+'Queso de burgos y jamón serrano',
+'Yogur y galleta'
+],
+almuerzosFrutaQueso: [
+'Uvas queso anacardos',
+'Plátano',
+'Yogur bebible y plátano'
+],
+almuerzosPan: [
+'Sándwich',
+'Medianoche jamón serrano'
+],
+meriendas: [
+'Medianoche jamón serrano',
+'Hamburguesa de jamón serrano',
+'Hamburguesa pavo',
+'Queso burgos y frutos secos',
+'Fuet y colines'
+],
+cenasPescadoVerdura: [
+'Dorada con verdura',
+'Tortilla de atún',
+'Espaguetis con huevo y salmón',
+'Brócoli y pollo'
+],
+cenasPolloHuevoPure: [
+'Puré con huevo duro',
+'Sopa con huevo duro',
+'Guisantes con pollo',
+'Tortilla patata y verdura',
+'Judías verdes y filetes pollo',
+'Pollo con patatas'
+]
+};
+​const SCHOOL_LUNCH_BASE = [
+'Arroz blanco con pollo al horno',
+'Lentejas estofadas con verduras',
+'Guiso de patatas y cinta de lomo',
+'Crema de calabacín y tortilla de patata',
+'Sopa de fideos y cocido completo',
+'Arroz caldoso con salmón al horno',
+'Espaguetis con carne picada casera',
+'Judías blancas estofadas',
+'Judías verdes con magro al ajillo',
+'Potaje de alubias con merluza',
+'Arroz con verduras y pavo',
+'Crema de calabacín y bacalao al horno',
+'Macarrones con tomate casero y pollo',
+'Arroz con pollo y guisantes',
+'Garbanzos guisados con espinacas',
+'Lentejas con verduras',
+'Arroz a banda con pollo asado',
+'Crema de coliflor y tortilla francesa',
+'Sopa de fideos y cocido completo',
+'Patatas guisadas con pollo',
+'Espaguetis boloñesa casera',
+'Judías blancas con verduras',
+'Brócoli y patatas con magro',
+'Crema de calabaza y tortilla',
+'Alubias pintas estofadas',
+'Judías verdes y filetes de pollo',
+'Arroz con pollo y verduras',
+'Puré de verduras y merluza al horno',
+'Lentejas estofadas con verduras',
+'Macarrones con pavo y verduras',
+'Arroz caldoso con pescado'
+];
+​function sanitizeWithoutSalads(text) {
+if (!text) return '';
+return text.replace(/ensalada(s)?(\s+de)?(\s+\w+)?/gi, 'verdura cocida').trim();
+}
+​function generateBalancedDayMenu(dayNumber, isWeekend, schoolMealOverride, seedOffset = 0) {
+const idx = Math.abs(dayNumber + seedOffset) % SCHOOL_LUNCH_BASE.length;
+const rawCole = schoolMealOverride || (isWeekend
+? (dayNumber % 2 === 0 ? 'Pollo con patatas' : 'Puré con huevo duro')
+: SCHOOL_LUNCH_BASE[idx]);
+​const cole = sanitizeWithoutSalads(rawCole);
+const lowerCole = cole.toLowerCase();
+​const coleIsCarbHeavy = /arroz|espaguetis|macarrones|pasta|patatas|cocido|potaje|lentejas|judías|alubias|garbanzos/.test(lowerCole);
+const coleHasProcessed = /salchicha|embutido|chorizo|bacon|hamburguesa|fuet|medianoche/.test(lowerCole);
+​const dPool = coleIsCarbHeavy ? HOUSEHOLD_MEALS.desayunosLigeros : HOUSEHOLD_MEALS.desayunosSuaves;
+const d = dPool[Math.abs(dayNumber + seedOffset) % dPool.length];
+​const a = coleIsCarbHeavy
+? HOUSEHOLD_MEALS.almuerzosFrutaQueso[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosFrutaQueso.length]
+: (dayNumber % 2 === 0
+? HOUSEHOLD_MEALS.almuerzosPan[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosPan.length]
+: HOUSEHOLD_MEALS.almuerzosFrutaQueso[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.almuerzosFrutaQueso.length]);
+​let m = HOUSEHOLD_MEALS.meriendas[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.meriendas.length];
+if (coleHasProcessed || /medianoche|jamón|hamburguesa|fuet/.test(a.toLowerCase())) {
+m = (dayNumber % 2 === 0) ? 'Queso burgos y frutos secos' : 'Yogur y circulitos';
+}
+​let c = '';
+if (coleIsCarbHeavy) {
+c = HOUSEHOLD_MEALS.cenasPescadoVerdura[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPescadoVerdura.length];
+} else {
+c = HOUSEHOLD_MEALS.cenasPolloHuevoPure[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPolloHuevoPure.length];
+}
+​return {
+cole,
+d: sanitizeWithoutSalads(d),
+a: sanitizeWithoutSalads(a),
+m: sanitizeWithoutSalads(m),
+c: sanitizeWithoutSalads(c)
+};
+}
+​function buildInitialMenuMap() {
+const map = {};
+[10, 11].forEach(monthZeroIdx => {
+const daysInMonth = new Date(2026, monthZeroIdx + 1, 0).getDate();
+for (let d = 1; d <= daysInMonth; d++) {
+const iso = formatIsoKey(2026, monthZeroIdx, d);
+const dow = new Date(2026, monthZeroIdx, d, 12, 0, 0).getDay();
+const isWeekend = (dow === 0 || dow === 6);
+map[iso] = generateBalancedDayMenu(d, isWeekend, null, monthZeroIdx * 7);
+}
+});
+return map;
+}
+​// -----------------------------------------------------------------------
+// 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
+// -----------------------------------------------------------------------
+const STORAGE_KEYS = {
+MENU: 'lucia_lasrozas_menu_v6',
+TASKS: 'lucia_lasrozas_tasks_v6',
+BACKPACK: 'lucia_lasrozas_backpack_v6',
+CENTER_TAGS: 'lucia_lasrozas_center_tags_v6'
+};
+​const state = {
+viewYear: 2026,
+viewMonth: 10,
+selectedYear: 2026,
+selectedMonth: 10,
+selectedDay: 28,
+lastZoomedIso: null,
+editingIsoKey: null,
+bubbleTarget: null,
+bubbleDraftTags: [],
+menuData: {},
+tasksData: {},
+backpackData: {},
+centerTagsData: {},
+weatherHourly: null,
+weatherDaily: null,
+weatherCurrent: null
+};
+​function normalizeTagsList(rawVal) {
+if (Array.isArray(rawVal)) {
+return rawVal.map(s => String(s || '').trim()).filter(Boolean);
+}
+if (typeof rawVal === 'string') {
+return rawVal.split(',').map(s => s.trim()).filter(Boolean);
+}
+return [];
+}
+​function getDayTags(iso) {
+return normalizeTagsList(state.centerTagsData[iso]);
+}
+​function safeGetStorage(key) {
+try {
+return localStorage.getItem(key);
+} catch (_) {
+return null;
+}
+}
+​function safeSetStorage(key, value) {
+try {
+localStorage.setItem(key, value);
+} catch (_) {}
+}
+​function loadFromStorage() {
+try {
+const rawMenu = safeGetStorage(STORAGE_KEYS.MENU);
+state.menuData = rawMenu ? JSON.parse(rawMenu) : buildInitialMenuMap();
+if (!state.menuData || typeof state.menuData !== 'object') state.menuData = buildInitialMenuMap();
+} catch (_) {
+state.menuData = buildInitialMenuMap();
+}
+​try {
+const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS);
+state.tasksData = rawTasks ? JSON.parse(rawTasks) : {};
+if (!state.tasksData || typeof state.tasksData !== 'object') state.tasksData = {};
+} catch (_) {
+state.tasksData = {};
+}
+​try {
+const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK);
+state.backpackData = rawBackpack ? JSON.parse(rawBackpack) : {};
+if (!state.backpackData || typeof state.backpackData !== 'object') state.backpackData = {};
+} catch (_) {
+state.backpackData = {};
+}
+​try {
+const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS);
+const parsedTags = rawTags ? JSON.parse(rawTags) : {};
+state.centerTagsData = {};
+if (parsedTags && typeof parsedTags === 'object') {
+Object.entries(parsedTags).forEach(([k, v]) => {
+const list = normalizeTagsList(v);
+if (list.length > 0) state.centerTagsData[k] = list;
+});
+}
+} catch (_) {
+state.centerTagsData = {};
+}
+}
+​function saveAllToStorage() {
+safeSetStorage(STORAGE_KEYS.MENU, JSON.stringify(state.menuData));
+safeSetStorage(STORAGE_KEYS.TASKS, JSON.stringify(state.tasksData));
+safeSetStorage(STORAGE_KEYS.BACKPACK, JSON.stringify(state.backpackData));
+safeSetStorage(STORAGE_KEYS.CENTER_TAGS, JSON.stringify(state.centerTagsData));
+}
+​function formatIsoKey(year, monthZeroIdx, day) {
+const m = String(monthZeroIdx + 1).padStart(2, '0');
+const d = String(day).padStart(2, '0');
+return ${year}-${m}-${d};
+}
+​function getMenuForDate(year, monthZeroIdx, day) {
+const iso = formatIsoKey(year, monthZeroIdx, day);
+if (state.menuData[iso]) return state.menuData[iso];
+if (state.menuData[day]) return state.menuData[day];
+const dow = new Date(year, monthZeroIdx, day, 12, 0, 0).getDay();
+return generateBalancedDayMenu(day, dow === 0 || dow === 6, null, monthZeroIdx * 5);
+}
+​// -----------------------------------------------------------------------
+// 4. HORA DE MADRID Y RUTINA DIARIA (RÍTMICA / FOAMI / SALIDA / FESTIVO)
+// -----------------------------------------------------------------------
+function getMadridNowParts() {
+try {
+const now = new Date();
+const fmt = new Intl.DateTimeFormat('en-CA', {
+timeZone: 'Europe/Madrid',
+year: 'numeric',
+month: '2-digit',
+day: '2-digit',
+hour: '2-digit',
+minute: '2-digit',
+second: '2-digit',
+hour12: false
+});
+const parts = fmt.formatToParts(now);
+const map = {};
+parts.forEach(p => { map[p.type] = p.value; });
+return {
+year: parseInt(map.year, 10) || 2026,
+month: (parseInt(map.month, 10) || 11) - 1,
+day: parseInt(map.day, 10) || 28,
+isoDate: ${map.year}-${map.month}-${map.day}
+};
+} catch (_) {
+const now = new Date();
+const y = now.getFullYear();
+const m = now.getMonth();
+const d = now.getDate();
+return { year: y, month: m, day: d, isoDate: formatIsoKey(y, m, d) };
+}
+}
+​function updateMadridClock() {
+const clockEl = document.getElementById('madrid-clock');
+const dateEl = document.getElementById('madrid-date');
+if (!clockEl || !dateEl) return;
+​try {
+const now = new Date();
+clockEl.textContent = new Intl.DateTimeFormat('es-ES', {
+timeZone: 'Europe/Madrid',
+hour: '2-digit',
+minute: '2-digit',
+second: '2-digit',
+hour12: false
+}).format(now);
+​dateEl.textContent = new Intl.DateTimeFormat('es-ES', {
+timeZone: 'Europe/Madrid',
+weekday: 'short',
+day: 'numeric',
+month: 'short'
+}).format(now);
+} catch (_) {
+const now = new Date();
+clockEl.textContent = now.toTimeString().slice(0, 8);
+}
+}
+​function getDayRoutineInfo(year, monthZeroIdx, day) {
+const holidayName = getHolidayName(year, monthZeroIdx, day);
+const d = new Date(year, monthZeroIdx, day, 12, 0, 0);
+const dow = d.getDay();
+​if (holidayName) {
+return {
+exitHour: 17,
+activity: holidayName,
+calendarLines: ['Festivo'],
+badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+isHoliday: true,
+isWeekend: dow === 0 || dow === 6
+};
+}
+​if (dow === 1 || dow === 3) {
+return {
+exitHour: 17,
+activity: 'Salida 17:00 · Rítmica',
+calendarLines: ['Rítmica', '17:00'],
+badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
+isHoliday: false,
+isWeekend: false
+};
+}
+​if (dow === 5) {
+return {
+exitHour: 17,
+activity: 'Salida 17:00 · Foami',
+calendarLines: ['Foami', '17:00'],
+badgeClass: 'bg-pink-100 text-pink-800 border-pink-200',
+isHoliday: false,
+isWeekend: false
+};
+}
+​if (dow === 2 || dow === 4) {
+return {
+exitHour: 16,
+activity: 'Salida 16:00',
+calendarLines: ['16:00'],
+badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+isHoliday: false,
+isWeekend: false
+};
+}
+​return {
+exitHour: 17,
+activity: 'Fin de semana',
+calendarLines: [],
+badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
+isHoliday: false,
+isWeekend: true
+};
+}
+​function stepSelectedDay(deltaDays) {
+const current = new Date(state.selectedYear, state.selectedMonth, state.selectedDay, 12, 0, 0);
+current.setDate(current.getDate() + deltaDays);
+selectCalendarDay(current.getFullYear(), current.getMonth(), current.getDate());
+}
+​function initWeatherSwipeGesture() {
+const panel = document.getElementById('weather-swipe-panel');
+if (!panel) return;
+​let startX = 0;
+let startY = 0;
+let tracking = false;
+let horizontalLocked = false;
+​const onStart = (clientX, clientY, target) => {
+if (target && target.closest('button, input, textarea, select, a')) {
+tracking = false;
+return;
+}
+startX = clientX;
+startY = clientY;
+tracking = true;
+horizontalLocked = false;
+panel.style.transition = 'none';
+};
+​const onMove = (clientX, clientY) => {
+if (!tracking) return;
+const dx = clientX - startX;
+const dy = clientY - startY;
+​if (!horizontalLocked) {
+if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+horizontalLocked = true;
+} else if (Math.abs(dy) > 14) {
+tracking = false;
+panel.style.transform = '';
+return;
+} else {
+return;
+}
+}
+​const clamped = Math.max(-65, Math.min(65, dx * 0.45));
+panel.style.transform = translateX(${clamped}px);
+};
+​const onEnd = (clientX) => {
+if (!tracking) return;
+tracking = false;
+const dx = clientX - startX;
+panel.style.transition = '';
+panel.style.transform = '';
+​if (horizontalLocked && Math.abs(dx) >= 48) {
+if (dx > 0) {
+stepSelectedDay(-1);
+} else {
+stepSelectedDay(1);
+}
+}
+};
+​panel.addEventListener('pointerdown', (e) => {
+onStart(e.clientX, e.clientY, e.target);
+});
+​window.addEventListener('pointermove', (e) => {
+if (!tracking) return;
+onMove(e.clientX, e.clientY);
+});
+​window.addEventListener('pointerup', (e) => {
+if (!tracking) return;
+onEnd(e.clientX);
+});
+​window.addEventListener('pointercancel', () => {
+if (!tracking) return;
+tracking = false;
+panel.style.transition = '';
+panel.style.transform = '';
+});
+}
+​// -----------------------------------------------------------------------
+// 5. CALENDARIO MENSUAL (ESTRELLA ILUMINADA, HOY EN RELIEVE, ZOOM)
+// -----------------------------------------------------------------------
+function renderCalendarGrid() {
+const grid = document.getElementById('calendar-grid');
+const monthTitle = document.getElementById('calendar-month-title');
+if (!grid || !monthTitle) return;
+​const year = state.viewYear;
+const month = state.viewMonth;
+​const monthLabel = new Intl.DateTimeFormat('es-ES', {
+month: 'long',
+year: 'numeric'
+}).format(new Date(year, month, 1, 12, 0, 0));
+monthTitle.textContent = monthLabel;
+​const firstDayObj = new Date(year, month, 1, 12, 0, 0);
+const startWeekdayIndex = (firstDayObj.getDay() + 6) % 7;
+const daysInMonth = new Date(year, month + 1, 0).getDate();
+const todayParts = getMadridNowParts();
+​const cellsHtml = [];
+​for (let emptyIdx = 0; emptyIdx < startWeekdayIndex; emptyIdx++) {
+cellsHtml.push(
+<div class="rounded-xl bg-slate-50/70 border border-dashed border-slate-200/80 min-h-[64px]"></div>
+);
+}
+​for (let day = 1; day <= daysInMonth; day++) {
+const iso = formatIsoKey(year, month, day);
+const isSelected = (
+year === state.selectedYear &&
+month === state.selectedMonth &&
+day === state.selectedDay
+);
+const isToday = (iso === todayParts.isoDate);
+const routine = getDayRoutineInfo(year, month, day);
+const tags = getDayTags(iso);
+const hasTags = tags.length > 0;
+const hasPendingTask = (state.tasksData[iso] || []).some(t => !t.done);
+const isBackpackReady = !!state.backpackData[iso];
+const shouldZoom = (state.lastZoomedIso === iso);
+​let tileBg = 'bg-white border-slate-200 text-slate-900';
+if (routine.isHoliday) {
+tileBg = 'bg-rose-50 border-rose-200 text-rose-950';
+} else if (routine.isWeekend) {
+tileBg = 'bg-amber-100 border-amber-300 text-amber-950 cal-tile-weekend';
+} else if (isToday) {
+tileBg = 'bg-emerald-50/90 border-emerald-400 text-slate-900';
+}
+​const selectedRing = isSelected
+? 'ring-2 ring-forest-600 border-forest-600 cal-tile-selected'
+: '';
+​const zoomClass = shouldZoom ? 'calendar-window-enter' : '';
+​const linesHtml = routine.calendarLines.map(line => {
+if (line === 'Festivo') {
+return <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white leading-none">Festivo</span>;
+}
+if (line === 'Rítmica') {
+return <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-purple-100 text-purple-800 leading-none">Rítmica</span>;
+}
+if (line === 'Foami') {
+return <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-pink-100 text-pink-800 leading-none">Foami</span>;
+}
+return <span class="text-[9px] font-bold text-slate-600 tabular-nums leading-none">${escapeHtml(line)}</span>;
+}).join('');
+​let centerTagHtml = <div class="flex-1"></div>;
+if (tags.length === 1) {
+centerTagHtml = <div class="my-auto py-0.5 px-1 rounded-md bg-forest-600 text-white text-[9px] sm:text-[10px] font-extrabold text-center leading-tight truncate">${escapeHtml(tags[0])}</div>;
+} else if (tags.length > 1) {
+centerTagHtml = <div class="my-auto py-0.5 px-1 rounded-md bg-forest-600 text-white text-[9px] sm:text-[10px] font-extrabold text-center leading-tight truncate">${escapeHtml(tags[0])} +${tags.length - 1}</div>;
+} else if (isToday) {
+centerTagHtml = <div class="my-auto py-0.5 text-center leading-none today-embossed-label text-[11px] sm:text-xs select-none">HOY</div>;
+}
+​const starClass = hasTags
+? 'star-lit font-black'
+: 'bg-white/85 hover:bg-amber-50 text-slate-400 hover:text-amber-500 border-slate-200/90';
+​cellsHtml.push(`
+<div
+data-cal-iso="${iso}"
+onclick="selectCalendarDay(${year}, ${month}, ${day})"
+class="cal-tile ${tileBg} ${selectedRing} ${zoomClass} rounded-xl border p-1.5 min-h-[64px] flex flex-col justify-between items-stretch text-left cursor-pointer relative"
+>
+<div class="flex items-center justify-between gap-1">
+<div class="flex items-center gap-1">
+<span class="text-xs sm:text-sm font-black tabular-nums ${isToday ? 'text-forest-700' : ''}">{day}</span>
+<button
+type="button"
+onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
+class="w-5 h-5 rounded-md border text-[11px] leading-none flex items-center justify-center transition cursor-pointer ${starClass}"
+title="${hasTags ? 'Ver o editar elementos del día' : 'Añadir evento o aviso al día'}"
+aria-label="Estrella del día ${day}"
+>{hasTags ? '★' : '☆'}</button>
+</div>
+<span class="flex items-center gap-0.5">
+${isBackpackReady ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>' : ''}
+${hasPendingTask ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block"></span>' : ''}
+</span>
+</div>
+​${centerTagHtml}
+​<div class="flex flex-col items-start gap-0.5 mt-0.5">
+${linesHtml}
+</div>
+</div>
+`);
+}
+​grid.innerHTML = cellsHtml.join('');
+state.lastZoomedIso = null;
+}
+​function selectCalendarDay(year, monthZeroIdx, day) {
+state.selectedYear = year;
+state.selectedMonth = monthZeroIdx;
+state.selectedDay = day;
+state.viewYear = year;
+state.viewMonth = monthZeroIdx;
+state.lastZoomedIso = formatIsoKey(year, monthZeroIdx, day);
+​renderCalendarGrid();
+renderLuciaHeaderPanel();
+renderWeatherForSelectedDay();
+}
+​function changeMonth(delta) {
+const nextDate = new Date(state.viewYear, state.viewMonth + delta, 1, 12, 0, 0);
+state.viewYear = nextDate.getFullYear();
+state.viewMonth = nextDate.getMonth();
+renderCalendarGrid();
+}
+​function goToToday() {
+const today = getMadridNowParts();
+selectCalendarDay(today.year, today.month, today.day);
+}
+​// -----------------------------------------------------------------------
+// 5B. BURBUJA CON MÚLTIPLES ELEMENTOS Y SIN TECLADO AUTOMÁTICO
+// -----------------------------------------------------------------------
+function renderBubbleActiveTags() {
+const container = document.getElementById('bubble-active-tags');
+if (!container) return;
+​if (!state.bubbleDraftTags || state.bubbleDraftTags.length === 0) {
+container.innerHTML = <span class="text-xs text-slate-400 italic">Ninguno añadido aún.</span>;
+return;
+}
+​container.innerHTML = state.bubbleDraftTags.map((tag, idx) => <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 border border-amber-500 text-xs font-extrabold shadow-2xs"> <span>★ ${escapeHtml(tag)}</span> <button type="button" onclick="removeBubbleDraftTag(${idx})" class="w-4 h-4 rounded-full bg-slate-900/15 hover:bg-slate-900/30 text-slate-950 text-[10px] font-black leading-none flex items-center justify-center cursor-pointer" title="Quitar" >✕</button> </span>).join('');
+}
+​function renderBubblePresets() {
+const container = document.getElementById('bubble-presets');
+if (!container) return;
+container.innerHTML = QUICK_TAG_PRESETS.map(preset => {
+const alreadyAdded = (state.bubbleDraftTags || []).some(
+t => t.toLowerCase() === preset.toLowerCase()
+);
+return <button type="button" onclick="togglePresetBubbleTag('${escapeHtml(preset)}')" class="px-2.5 py-1.5 rounded-xl border text-xs font-extrabold transition active:scale-95 cursor-pointer ${ alreadyAdded ? 'bg-amber-200 text-amber-950 border-amber-400' : 'bg-slate-100 hover:bg-amber-50 text-slate-800 border-slate-200' }" > ${alreadyAdded ? '★ ' : '+ '}${escapeHtml(preset)} </button>;
+}).join('');
+}
+​function togglePresetBubbleTag(preset) {
+const idx = state.bubbleDraftTags.findIndex(t => t.toLowerCase() === preset.toLowerCase());
+if (idx >= 0) {
+state.bubbleDraftTags.splice(idx, 1);
+} else {
+state.bubbleDraftTags.push(preset);
+}
+renderBubbleActiveTags();
+renderBubblePresets();
+}
+​function removeBubbleDraftTag(idx) {
+state.bubbleDraftTags.splice(idx, 1);
+renderBubbleActiveTags();
+renderBubblePresets();
+}
+​function addCustomBubbleTag() {
+const input = document.getElementById('bubble-custom-input');
+if (!input) return;
+const val = input.value.trim();
+if (!val) return;
+if (!state.bubbleDraftTags.some(t => t.toLowerCase() === val.toLowerCase())) {
+state.bubbleDraftTags.push(val);
+}
+input.value = '';
+renderBubbleActiveTags();
+renderBubblePresets();
+}
+​function openBubbleForDay(year, monthZeroIdx, day, triggerEl) {
+const iso = formatIsoKey(year, monthZeroIdx, day);
+const tileEl = (triggerEl && triggerEl.closest('[data-cal-iso]')) || document.querySelector([data-cal-iso="${iso}"]);
+const rect = tileEl ? tileEl.getBoundingClientRect() : {
+left: window.innerWidth * 0.65,
+top: window.innerHeight * 0.4,
+width: 80,
+height: 80
+};
+​state.bubbleTarget = { year, month: monthZeroIdx, day, iso, rect };
+state.bubbleDraftTags = [...getDayTags(iso)];
+​const dateObj = new Date(year, monthZeroIdx, day, 12, 0, 0);
+const formatted = new Intl.DateTimeFormat('es-ES', {
+weekday: 'long',
+day: 'numeric',
+month: 'long'
+}).format(dateObj);
+​document.getElementById('bubble-date-label').textContent =
+formatted.charAt(0).toUpperCase() + formatted.slice(1);
+​const input = document.getElementById('bubble-custom-input');
+if (input) {
+input.value = '';
+input.blur();
+}
+​renderBubbleActiveTags();
+renderBubblePresets();
+​const backdrop = document.getElementById('bubble-backdrop');
+const bubble = document.getElementById('bubble-modal');
+const content = document.getElementById('bubble-content');
+​bubble.style.transition = 'none';
+bubble.style.left = ${rect.left}px;
+bubble.style.top = ${rect.top}px;
+bubble.style.width = ${Math.max(48, rect.width)}px;
+bubble.style.height = ${Math.max(48, rect.height)}px;
+bubble.style.borderRadius = '28px';
+bubble.style.opacity = '0.85';
+content.classList.add('opacity-0');
+​backdrop.classList.remove('hidden');
+bubble.classList.remove('hidden');
+​requestAnimationFrame(() => {
+const targetWidth = Math.min(430, window.innerWidth - 24);
+const targetHeight = Math.min(390, window.innerHeight - 32);
+const targetLeft = Math.round((window.innerWidth - targetWidth) / 2);
+const targetTop = Math.round((window.innerHeight - targetHeight) / 2);
+​bubble.style.transition = '';
+bubble.style.left = ${targetLeft}px;
+bubble.style.top = ${targetTop}px;
+bubble.style.width = ${targetWidth}px;
+bubble.style.height = ${targetHeight}px;
+bubble.style.borderRadius = '24px';
+bubble.style.opacity = '1';
+​setTimeout(() => {
+content.classList.remove('opacity-0');
+// Sin .focus() automático para que no salte el teclado en la tablet
+}, 120);
+});
+}
+​function animateBubbleClose(afterCloseCallback) {
+const bubble = document.getElementById('bubble-modal');
+const backdrop = document.getElementById('bubble-backdrop');
+const content = document.getElementById('bubble-content');
+​if (!bubble || bubble.classList.contains('hidden')) {
+if (typeof afterCloseCallback === 'function') afterCloseCallback();
+return;
+}
+​const target = state.bubbleTarget;
+const latestTile = target ? document.querySelector([data-cal-iso="${target.iso}"]) : null;
+const destRect = latestTile
+? latestTile.getBoundingClientRect()
+: (target ? target.rect : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 40, height: 40 });
+​content.classList.add('opacity-0');
+bubble.style.left = ${destRect.left + destRect.width / 2 - 20}px;
+bubble.style.top = ${destRect.top + destRect.height / 2 - 20}px;
+bubble.style.width = '40px';
+bubble.style.height = '40px';
+bubble.style.borderRadius = '9999px';
+bubble.style.opacity = '0.25';
+backdrop.classList.add('opacity-0');
+​setTimeout(() => {
+bubble.classList.add('hidden');
+backdrop.classList.add('hidden');
+backdrop.classList.remove('opacity-0');
+state.bubbleTarget = null;
+state.bubbleDraftTags = [];
+if (typeof afterCloseCallback === 'function') afterCloseCallback();
+}, 260);
+}
+​function saveAndCloseBubble() {
+if (!state.bubbleTarget) {
+animateBubbleClose();
+return;
+}
+const input = document.getElementById('bubble-custom-input');
+const pendingVal = input ? input.value.trim() : '';
+if (pendingVal && !state.bubbleDraftTags.some(t => t.toLowerCase() === pendingVal.toLowerCase())) {
+state.bubbleDraftTags.push(pendingVal);
+}
+​const { year, month, day, iso } = state.bubbleTarget;
+if (state.bubbleDraftTags.length > 0) {
+state.centerTagsData[iso] = [...state.bubbleDraftTags];
+} else {
+delete state.centerTagsData[iso];
+}
+saveAllToStorage();
+​animateBubbleClose(() => {
+state.selectedYear = year;
+state.selectedMonth = month;
+state.selectedDay = day;
+state.lastZoomedIso = iso;
+renderCalendarGrid();
+renderLuciaHeaderPanel();
+});
+}
+​function clearAllBubbleTags() {
+state.bubbleDraftTags = [];
+const input = document.getElementById('bubble-custom-input');
+if (input) input.value = '';
+renderBubbleActiveTags();
+renderBubblePresets();
+}
+​// -----------------------------------------------------------------------
+// 6. PANEL DE LUCÍA (MUESTRA BIEN VISIBLES LOS ELEMENTOS DEL DÍA)
+// -----------------------------------------------------------------------
+function renderLuciaHeaderPanel() {
+const y = state.selectedYear;
+const m = state.selectedMonth;
+const d = state.selectedDay;
+const isoKey = formatIsoKey(y, m, d);
+​const titleEl = document.getElementById('selected-day-title');
+const scheduleEl = document.getElementById('selected-day-schedule');
+if (!titleEl || !scheduleEl) return;
+​const dateObj = new Date(y, m, d, 12, 0, 0);
+const weekdayName = new Intl.DateTimeFormat('es-ES', { weekday: 'long' }).format(dateObj);
+const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(dateObj);
+​titleEl.textContent = Lucía — ${weekdayName.charAt(0).toUpperCase() + weekdayName.slice(1)}, ${d} de ${monthName};
+​const routine = getDayRoutineInfo(y, m, d);
+const tags = getDayTags(isoKey);
+const extraTagsHtml = tags.map(t =>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-black bg-amber-300 text-amber-950 border border-amber-400 shadow-2xs">★ ${escapeHtml(t)}</span>
+).join('');
+​scheduleEl.innerHTML = <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${routine.badgeClass}">${escapeHtml(routine.activity)}</span> ${extraTagsHtml};
+​const menu = getMenuForDate(y, m, d);
+document.getElementById('xl-desayuno').textContent = menu.d || '--';
+document.getElementById('xl-almuerzo').textContent = menu.a || '--';
+document.getElementById('xl-cole').textContent = menu.cole || '--';
+document.getElementById('xl-merienda').textContent = menu.m || '--';
+document.getElementById('xl-cena').textContent = menu.c || '--';
+​const isReady = !!state.backpackData[isoKey];
+const btnBackpack = document.getElementById('btn-backpack-toggle');
+if (btnBackpack) {
+if (isReady) {
+btnBackpack.className = 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer bg-emerald-600 text-white';
+btnBackpack.innerHTML = '<span>✅</span><span>En mochila</span>';
+} else {
+btnBackpack.className = 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 cursor-pointer bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300';
+btnBackpack.innerHTML = '<span>⬜</span><span>Mochila</span>';
+}
+}
+​const tasks = state.tasksData[isoKey] || [];
+const tasksContainer = document.getElementById('xl-tasks-list');
+if (!tasksContainer) return;
+​if (tasks.length === 0) {
+tasksContainer.innerHTML = <div class="text-slate-400 italic text-xs">Sin tareas para este día.</div>;
+} else {
+tasksContainer.innerHTML = tasks.map(t => <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1 border border-forest-100"> <button type="button" onclick="toggleTaskDone('${isoKey}', '${t.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"> <span class="text-xs shrink-0">${t.done ? '☑️' : '⬜'}</span> <span class="${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'} truncate">${escapeHtml(t.text)}</span> </button> <button type="button" onclick="deleteTask('${isoKey}', '${t.id}')" class="text-xs text-rose-500 hover:text-rose-700 px-1 py-0.5 rounded hover:bg-rose-50 cursor-pointer shrink-0" title="Borrar tarea"> ✕ </button> </div>).join('');
+}
+}
+​function toggleBackpack() {
+const isoKey = formatIsoKey(state.selectedYear, state.selectedMonth, state.selectedDay);
+state.backpackData[isoKey] = !state.backpackData[isoKey];
+saveAllToStorage();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+}
+​function toggleTaskDone(isoKey, taskId) {
+const list = state.tasksData[isoKey] || [];
+const item = list.find(t => t.id === taskId);
+if (item) {
+item.done = !item.done;
+saveAllToStorage();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+if (state.editingIsoKey) {
+renderModalTasksList();
+}
+}
+}
+​// -----------------------------------------------------------------------
+// 7. METEOROLOGÍA LAS ROZAS DE MADRID (OPEN-METEO CON RESPALDO SEGURO)
+// -----------------------------------------------------------------------
+function decodeWeatherCode(code) {
+if (code === 0) {
+return {
+label: 'Despejado',
+colorClass: 'text-amber-400',
+isRain: false,
+isCloudy: false,
+svg: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full"><circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity="0.25"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+};
+}
+if (code >= 1 && code <= 2) {
+return {
+label: 'Intervalos nubosos',
+colorClass: 'text-amber-300',
+isRain: false,
+isCloudy: false,
+svg: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><circle cx="10" cy="10" r="3.5" class="text-amber-400" fill="currentColor" fill-opacity="0.3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.2 13a3 3 0 0 0 .8 6Z" class="text-slate-200" fill="currentColor" fill-opacity="0.25"/></svg>
+};
+}
+if (code === 3 || code === 45 || code === 48) {
+return {
+label: 'Nublado',
+colorClass: 'text-slate-300',
+isRain: false,
+isCloudy: true,
+svg: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><path d="M6.5 19h11a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 11.2 4 4 0 0 0 6.5 19Z" fill="currentColor" fill-opacity="0.25"/></svg>
+};
+}
+return {
+label: 'Lluvia',
+colorClass: 'text-sky-400',
+isRain: true,
+isCloudy: true,
+svg: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-full h-full"><path d="M6.5 16h11a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 8.2 4 4 0 0 0 6.5 16Z" class="text-slate-200" fill="currentColor" fill-opacity="0.2"/><path stroke-linecap="round" d="M8 19v2m4-2v2m4-2v2" class="text-sky-400"/></svg>
+};
+}
+​function computeClothingAdvice(t08, t11, maxRainProb, code11) {
+const info11 = decodeWeatherCode(code11);
+const rainAlert = maxRainProb > 35 || info11.isRain;
+let text = '';
+let emoji = '🧥';
+​if (t08 <= 9 && t11 >= 15) {
+text = 'Capas: abrigo a las 08:00 y sudadera o manga larga en el recreo.';
+emoji = '🧅';
+} else if (t11 < 11) {
+text = 'Frío: abrigo de invierno, jersey y cuello.';
+emoji = '🧣';
+} else if (t11 < 16) {
+text = info11.isCloudy
+? 'Fresco y nublado: abrigo o cazadora entretiempo con sudadera.'
+: 'Fresco a primera hora y agradable al sol: chaqueta entretiempo.';
+emoji = '🧥';
+} else if (t11 < 22) {
+text = 'Templado: chaqueta ligera al salir y manga larga.';
+emoji = '👕';
+} else {
+text = 'Cálido: ropa fresca, gorra y agua.';
+emoji = '🧢';
+}
+​if (rainAlert) {
+text +=  Lluvia ${maxRainProb}%: chubasquero y calzado de agua.;
+emoji = '☔';
+}
+return { text, emoji };
+}
+​function renderWeatherForSelectedDay() {
+const targetIso = formatIsoKey(state.selectedYear, state.selectedMonth, state.selectedDay);
+const todayParts = getMadridNowParts();
+const isToday = targetIso === todayParts.isoDate;
+const routine = getDayRoutineInfo(state.selectedYear, state.selectedMonth, state.selectedDay);
+const exitHour = routine.exitHour;
+​if (!state.weatherHourly || !Array.isArray(state.weatherHourly.time)) {
+const fallback = computeClothingAdvice(8, 12, 15, 1);
+document.getElementById('weather-main-temp').textContent = '10°';
+document.getElementById('weather-main-desc').textContent = 'Intervalos nubosos';
+document.getElementById('weather-rain-badge').textContent = '💧 15%';
+document.getElementById('clothing-emoji').textContent = fallback.emoji;
+document.getElementById('clothing-advice').textContent = fallback.text;
+return;
+}
+​const times = state.weatherHourly.time;
+const getSlot = (hourNum) => {
+const hh = String(hourNum).padStart(2, '0');
+const idx = times.indexOf(${targetIso}T${hh}:00);
+if (idx === -1) return null;
+return {
+temp: Math.round(state.weatherHourly.temperature_2m[idx]),
+rain: state.weatherHourly.precipitation_probability[idx] ?? 0,
+code: state.weatherHourly.weathercode[idx] ?? 0
+};
+};
+​const s08 = getSlot(8);
+const s09 = getSlot(9);
+const s11 = getSlot(11);
+const sExit = getSlot(exitHour);
+​if (!s08 || !s11) {
+document.getElementById('weather-main-temp').textContent = '--°';
+document.getElementById('weather-main-desc').textContent = Día ${state.selectedDay};
+document.getElementById('weather-rain-badge').textContent = '💧 +16d';
+document.getElementById('clothing-emoji').textContent = '📅';
+document.getElementById('clothing-advice').textContent = 'Previsión horaria disponible hasta 16 días desde hoy.';
+return;
+}
+​let dailyRainMax = 0;
+if (state.weatherDaily && Array.isArray(state.weatherDaily.time)) {
+const dIdx = state.weatherDaily.time.indexOf(targetIso);
+if (dIdx !== -1) {
+dailyRainMax = state.weatherDaily.precipitation_probability_max[dIdx] ?? 0;
+}
+}
+​const maxRain = Math.max(
+s08.rain,
+s09 ? s09.rain : 0,
+s11.rain,
+sExit ? sExit.rain : 0,
+dailyRainMax
+);
+​let mainTemp = s11.temp;
+let mainCode = s11.code;
+let descPrefix = Día ${state.selectedDay};
+​if (isToday && state.weatherCurrent) {
+mainTemp = Math.round(state.weatherCurrent.temperature_2m);
+mainCode = state.weatherCurrent.weathercode;
+descPrefix = 'Actual';
+}
+​const mainWeather = decodeWeatherCode(mainCode);
+const iconEl = document.getElementById('weather-main-icon');
+iconEl.className = w-8 h-8 flex items-center justify-center ${mainWeather.colorClass};
+iconEl.innerHTML = mainWeather.svg;
+​document.getElementById('weather-main-temp').textContent = ${mainTemp}°;
+document.getElementById('weather-main-desc').textContent = ${descPrefix} · ${mainWeather.label};
+document.getElementById('weather-rain-badge').textContent = 💧 ${maxRain}%;
+​const slots = [
+{ label: '08:00', data: s08, highlight: false },
+{ label: '09:00', data: s09 || s08, highlight: false },
+{ label: '11:00 Recreo', data: s11, highlight: true },
+{ label: ${exitHour}:00 Salida, data: sExit || s11, highlight: false }
+];
+​document.getElementById('weather-slots-container').innerHTML = slots.map(slot => {
+const w = decodeWeatherCode(slot.data.code);
+const borderClass = slot.highlight ? 'border-amber-400/60 bg-slate-800' : 'border-slate-700/70 bg-slate-800/85';
+const titleClass = slot.highlight ? 'text-amber-300' : 'text-slate-400';
+return <div class="${borderClass} border rounded-xl p-1 flex flex-col items-center justify-center text-center"> <div class="text-[10px] font-bold ${titleClass} truncate w-full">${slot.label}</div> <div class="flex items-center gap-1"> <span class="w-3.5 h-3.5 ${w.colorClass} inline-block">${w.svg}</span> <span class="text-xs sm:text-sm font-extrabold tabular-nums">${slot.data.temp}°</span> </div> <div class="text-[10px] font-semibold text-sky-300">💧 ${slot.data.rain}%</div> </div>;
+}).join('');
+​const advice = computeClothingAdvice(s08.temp, s11.temp, maxRain, s11.code);
+document.getElementById('clothing-emoji').textContent = advice.emoji;
+document.getElementById('clothing-advice').textContent = advice.text;
+}
+​async function fetchLasRozasWeather() {
+const url = 'https://api.open-meteo.com/v1/forecast?latitude=40.4917&longitude=-3.8733&current=temperature_2m,weathercode,precipitation_probability&hourly=temperature_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&timezone=Europe%2FMadrid&forecast_days=16';
+try {
+const controller = new AbortController();
+const timer = setTimeout(() => controller.abort(), 5000);
+const res = await fetch(url, { signal: controller.signal });
+clearTimeout(timer);
+if (!res.ok) throw new Error('Respuesta meteo no OK');
+const data = await res.json();
+state.weatherCurrent = data.current || null;
+state.weatherHourly = data.hourly || null;
+state.weatherDaily = data.daily || null;
+renderWeatherForSelectedDay();
+} catch (_) {
+renderWeatherForSelectedDay();
+}
+}
+​// -----------------------------------------------------------------------
+// 8. ADJUNTAR MENÚ (.PDF / ARCHIVO / IMAGEN) Y PROCESAR CON REGLAS
+// -----------------------------------------------------------------------
+function triggerMenuFileUpload() {
+const input = document.getElementById('menu-file-input');
+if (!input) return;
+input.value = '';
+input.click();
+}
+​async function extractMealLinesFromFile(file) {
+if (!file) return [];
+const lowerName = (file.name || '').toLowerCase();
+const mimeType = (file.type || '').toLowerCase();
+​if (mimeType.startsWith('text/') || lowerName.endsWith('.txt') || lowerName.endsWith('.csv') || lowerName.endsWith('.json')) {
+const rawText = await file.text();
+if (lowerName.endsWith('.json')) {
+try {
+const parsed = JSON.parse(rawText);
+const lines = [];
+const walk = (node) => {
+if (!node) return;
+if (typeof node === 'string' && node.trim().length > 2) lines.push(node.trim());
+else if (Array.isArray(node)) node.forEach(walk);
+else if (typeof node === 'object') Object.values(node).forEach(walk);
+};
+walk(parsed);
+if (lines.length > 0) return lines;
+} catch (_) {}
+}
+return rawText
+.split(/\r?\n/)
+.map(l => l.trim())
+.filter(l => l.length >= 4);
+}
+​if (mimeType === 'application/pdf' || lowerName.endsWith('.pdf')) {
+if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === 'function') {
+try {
+if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+const buffer = await file.arrayBuffer();
+const doc = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+const extracted = [];
+for (let p = 1; p <= doc.numPages; p++) {
+const page = await doc.getPage(p);
+const content = await page.getTextContent();
+const pageText = content.items.map(it => (it && typeof it.str === 'string' ? it.str : '')).join(' ');
+pageText
+.split(/\s{2,}|\n/)
+.map(s => s.replace(/\s+/g, ' ').trim())
+.filter(s => s.length >= 4)
+.forEach(s => extracted.push(s));
+}
+return extracted;
+} catch (_) {
+return [];
+}
+}
+}
+​return [];
+}
+​async function handleMenuFileUpload(event) {
+const file = event && event.target && event.target.files && event.target.files[0];
+if (!file) return;
+​let hash = 0;
+const seedSource = ${file.name}-${file.size};
+for (let i = 0; i < seedSource.length; i++) {
+hash = (hash * 31 + seedSource.charCodeAt(i)) % 997;
+}
+​const extractedLines = await extractMealLinesFromFile(file);
+const targetYear = state.viewYear;
+const targetMonth = state.viewMonth;
+const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+​for (let d = 1; d <= daysInMonth; d++) {
+const iso = formatIsoKey(targetYear, targetMonth, d);
+const dow = new Date(targetYear, targetMonth, d, 12, 0, 0).getDay();
+const isWeekend = (dow === 0 || dow === 6);
+const overrideMeal = (!isWeekend && extractedLines.length > 0)
+? extractedLines[(d - 1 + hash) % extractedLines.length]
+: null;
+state.menuData[iso] = generateBalancedDayMenu(d, isWeekend, overrideMeal, hash + d);
+}
+​saveAllToStorage();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+​openBackupModal();
+const feedback = document.getElementById('backup-feedback');
+if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+feedback.textContent = extractedLines.length > 0
+? ✅ "${file.name}" procesado (${extractedLines.length} líneas): menú mensual generado sin ensaladas ni duplicados pesados/procesados.
+: ✅ "${file.name}" adjuntado: menú mensual generado con las reglas del hogar.;
+feedback.classList.remove('hidden');
+}
+}
+​// -----------------------------------------------------------------------
+// 9. EDICIÓN DE DÍA, TAREAS Y DICTADO POR VOZ (es-ES)
+// -----------------------------------------------------------------------
+let recognition = null;
+let isRecording = false;
+​function initSpeechRecognition() {
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) return;
+​try {
+recognition = new SpeechRecognition();
+recognition.lang = 'es-ES';
+recognition.continuous = false;
+recognition.interimResults = false;
+​recognition.onstart = () => {
+isRecording = true;
+const btn = document.getElementById('btn-voice-dictate');
+const lbl = document.getElementById('mic-label');
+const status = document.getElementById('voice-status');
+if (btn) btn.classList.add('mic-recording');
+if (lbl) lbl.textContent = 'Parar';
+if (status) {
+status.classList.remove('hidden');
+status.textContent = '🎙️ Escuchando... habla ahora en español.';
+}
+};
+​recognition.onresult = (event) => {
+const transcript = event && event.results && event.results[0] && event.results[0][0]
+? event.results[0][0].transcript
+: '';
+if (transcript && transcript.trim() && state.editingIsoKey) {
+const clean = transcript.trim().charAt(0).toUpperCase() + transcript.trim().slice(1);
+addTaskToIsoKey(state.editingIsoKey, clean);
+}
+};
+​recognition.onerror = (event) => {
+const status = document.getElementById('voice-status');
+if (status) {
+status.classList.remove('hidden');
+status.textContent = ⚠️ Voz no disponible (${event.error || 'error'}). Puedes escribir la tarea.;
+}
+};
+​recognition.onend = () => {
+isRecording = false;
+const btn = document.getElementById('btn-voice-dictate');
+const lbl = document.getElementById('mic-label');
+const status = document.getElementById('voice-status');
+if (btn) btn.classList.remove('mic-recording');
+if (lbl) lbl.textContent = 'Voz';
+if (status) {
+setTimeout(() => status.classList.add('hidden'), 2400);
+}
+};
+} catch (_) {
+recognition = null;
+}
+}
+​function toggleVoiceRecognition() {
+const status = document.getElementById('voice-status');
+if (!recognition) {
+if (status) {
+status.classList.remove('hidden');
+status.textContent = '⚠️ Este navegador no soporta dictado por voz. Escribe la tarea.';
+}
+return;
+}
+if (isRecording) {
+recognition.stop();
+} else {
+try {
+recognition.start();
+} catch (_) {}
+}
+}
+​function openEditModal(year, monthZeroIdx, day, autoStartVoice = false) {
+const isoKey = formatIsoKey(year, monthZeroIdx, day);
+state.editingIsoKey = isoKey;
+​const dateObj = new Date(year, monthZeroIdx, day, 12, 0, 0);
+const label = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateObj);
+document.getElementById('modal-day-title').textContent =
+Editar · ${label.charAt(0).toUpperCase() + label.slice(1)};
+​const menu = getMenuForDate(year, monthZeroIdx, day);
+document.getElementById('edit-desayuno').value = menu.d || '';
+document.getElementById('edit-almuerzo').value = menu.a || '';
+document.getElementById('edit-cole').value = menu.cole || '';
+document.getElementById('edit-merienda').value = menu.m || '';
+document.getElementById('edit-cena').value = menu.c || '';
+document.getElementById('new-task-input').value = '';
+​renderModalTasksList();
+document.getElementById('edit-modal').classList.remove('hidden');
+​if (autoStartVoice) {
+setTimeout(() => toggleVoiceRecognition(), 120);
+}
+}
+​function closeEditModal() {
+if (isRecording && recognition) {
+try { recognition.stop(); } catch (_) {}
+}
+state.editingIsoKey = null;
+document.getElementById('edit-modal').classList.add('hidden');
+}
+​function renderModalTasksList() {
+const isoKey = state.editingIsoKey;
+const container = document.getElementById('modal-tasks-list');
+if (!isoKey || !container) return;
+​const tasks = state.tasksData[isoKey] || [];
+if (tasks.length === 0) {
+container.innerHTML = <div class="text-xs text-slate-400 italic py-1">No hay tareas apuntadas para este día.</div>;
+return;
+}
+​container.innerHTML = tasks.map(t => <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200"> <button type="button" onclick="toggleTaskDone('${isoKey}', '${t.id}')" class="flex items-center gap-2 text-left flex-1 cursor-pointer"> <span>${t.done ? '☑️' : '⬜'}</span> <span class="text-sm ${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'}">${escapeHtml(t.text)}</span> </button> <button type="button" onclick="deleteTask('${isoKey}', '${t.id}')" class="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer" title="Eliminar tarea"> 🗑️ </button> </div>).join('');
+}
+​function addTaskFromInput() {
+const input = document.getElementById('new-task-input');
+if (!input || !state.editingIsoKey) return;
+const text = input.value.trim();
+if (!text) return;
+addTaskToIsoKey(state.editingIsoKey, text);
+input.value = '';
+}
+​function addTaskToIsoKey(isoKey, text) {
+if (!state.tasksData[isoKey]) {
+state.tasksData[isoKey] = [];
+}
+state.tasksData[isoKey].push({
+id: ${Date.now()}_${Math.random().toString(36).slice(2, 6)},
+text,
+done: false
+});
+saveAllToStorage();
+renderModalTasksList();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+}
+​function deleteTask(isoKey, taskId) {
+if (!state.tasksData[isoKey]) return;
+state.tasksData[isoKey] = state.tasksData[isoKey].filter(t => t.id !== taskId);
+saveAllToStorage();
+renderModalTasksList();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+}
+​function saveDayEdits() {
+const isoKey = state.editingIsoKey;
+if (!isoKey) return;
+​const pending = document.getElementById('new-task-input').value.trim();
+if (pending) {
+addTaskToIsoKey(isoKey, pending);
+}
+​state.menuData[isoKey] = {
+d: sanitizeWithoutSalads(document.getElementById('edit-desayuno').value.trim()),
+a: sanitizeWithoutSalads(document.getElementById('edit-almuerzo').value.trim()),
+cole: sanitizeWithoutSalads(document.getElementById('edit-cole').value.trim()),
+m: sanitizeWithoutSalads(document.getElementById('edit-merienda').value.trim()),
+c: sanitizeWithoutSalads(document.getElementById('edit-cena').value.trim())
+};
+​saveAllToStorage();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+closeEditModal();
+}
+​// -----------------------------------------------------------------------
+// 10. COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR / RESTAURAR)
+// -----------------------------------------------------------------------
+function buildBackupPayload() {
+return {
+app: 'LuciaLasRozasDashboard',
+exportedAt: new Date().toISOString(),
+menuData: state.menuData,
+tasksData: state.tasksData,
+backpackData: state.backpackData,
+centerTagsData: state.centerTagsData
+};
+}
+​function openBackupModal() {
+const feedback = document.getElementById('backup-feedback');
+if (feedback) feedback.classList.add('hidden');
+const ta = document.getElementById('backup-textarea');
+if (ta) {
+ta.value = JSON.stringify(buildBackupPayload(), null, 2);
+}
+document.getElementById('backup-modal').classList.remove('hidden');
+}
+​function closeBackupModal() {
+document.getElementById('backup-modal').classList.add('hidden');
+}
+​function downloadBackupJson() {
+try {
+const content = JSON.stringify(buildBackupPayload(), null, 2);
+const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = copia-lucia-las-rozas-${getMadridNowParts().isoDate}.json;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+​const feedback = document.getElementById('backup-feedback');
+if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+feedback.textContent = '✅ Copia de seguridad descargada.';
+feedback.classList.remove('hidden');
+}
+} catch (_) {}
+}
+​function copyBackupToClipboard() {
+const ta = document.getElementById('backup-textarea');
+const feedback = document.getElementById('backup-feedback');
+if (!ta) return;
+ta.select();
+try {
+document.execCommand('copy');
+if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+feedback.textContent = '📋 Copia copiada al portapapeles.';
+feedback.classList.remove('hidden');
+}
+} catch (_) {}
+}
+​function importBackupFromTextarea() {
+const feedback = document.getElementById('backup-feedback');
+try {
+const raw = document.getElementById('backup-textarea').value;
+const parsed = JSON.parse(raw);
+if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+throw new Error('Formato de copia no válido.');
+}
+​if (parsed.menuData && typeof parsed.menuData === 'object') {
+state.menuData = parsed.menuData;
+} else {
+Object.entries(parsed).forEach(([key, val]) => {
+if (/^\d{4}-\d{2}-\d{2}$/.test(key) && val && typeof val === 'object') {
+state.menuData[key] = val;
+}
+});
+}
+​if (parsed.tasksData && typeof parsed.tasksData === 'object') {
+state.tasksData = parsed.tasksData;
+}
+if (parsed.backpackData && typeof parsed.backpackData === 'object') {
+state.backpackData = parsed.backpackData;
+}
+if (parsed.centerTagsData && typeof parsed.centerTagsData === 'object') {
+const normalized = {};
+Object.entries(parsed.centerTagsData).forEach(([k, v]) => {
+const list = normalizeTagsList(v);
+if (list.length > 0) normalized[k] = list;
+});
+state.centerTagsData = normalized;
+}
+​saveAllToStorage();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+​if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+feedback.textContent = '✅ Copia restaurada correctamente.';
+feedback.classList.remove('hidden');
+}
+} catch (err) {
+if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300';
+feedback.textContent = ❌ ${err.message};
+feedback.classList.remove('hidden');
+}
+}
+}
+​function resetAllDefaultData() {
+state.menuData = buildInitialMenuMap();
+state.tasksData = {};
+state.backpackData = {};
+state.centerTagsData = {};
+saveAllToStorage();
+openBackupModal();
+renderLuciaHeaderPanel();
+renderCalendarGrid();
+​const feedback = document.getElementById('backup-feedback');
+if (feedback) {
+feedback.className = 'p-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300';
+feedback.textContent = '🔄 Datos base restaurados.';
+feedback.classList.remove('hidden');
+}
+}
+​function escapeHtml(str) {
+if (!str) return '';
+return String(str)
+.replace(/&/g, '&')
+.replace(/</g, '<')
+.replace(/>/g, '>')
+.replace(/"/g, '"');
+}
+​// -----------------------------------------------------------------------
+// 11. INICIALIZACIÓN GARANTIZADA DE AMBAS MITADES
+// -----------------------------------------------------------------------
+function initDashboard() {
+loadFromStorage();
+initSpeechRecognition();
+initWeatherSwipeGesture();
+​const today = getMadridNowParts();
+state.viewYear = today.year;
+state.viewMonth = today.month;
+state.selectedYear = today.year;
+state.selectedMonth = today.month;
+state.selectedDay = today.day;
+​updateMadridClock();
+setInterval(updateMadridClock, 1000);
+​renderLuciaHeaderPanel();
+renderCalendarGrid();
+renderWeatherForSelectedDay();
+fetchLasRozasWeather();
+setInterval(fetchLasRozasWeather, 30 * 60 * 1000);
+}
+​if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', initDashboard);
+} else {
+initDashboard();
+}
+</script>
 </body>
 </html>
