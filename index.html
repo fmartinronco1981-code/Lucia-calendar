@@ -253,9 +253,19 @@
         <div class="grid grid-cols-12 items-center gap-2 border-b border-slate-700/80 pb-1.5">
           <!-- Izquierda: Lugar, reloj y fecha -->
           <div class="col-span-4 min-w-0">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 truncate">
-              Las Rozas de Madrid
-            </span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 truncate">
+                Las Rozas de Madrid
+              </span>
+              <span
+                id="sync-status-badge"
+                title="Estado de sincronización con Firebase"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/80 text-slate-300 border border-slate-600/70"
+              >
+                <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                <span id="sync-status-text">Local</span>
+              </span>
+            </div>
             <div id="madrid-clock" class="text-xl sm:text-2xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
               08:00:00
             </div>
@@ -1050,7 +1060,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
+    // 3. ESTADO GLOBAL Y PERSISTENCIA EN LOCALSTORAGE + FIREBASE REALTIME DB
     // -----------------------------------------------------------------------
     const STORAGE_KEYS = {
       MENU: 'lucia_lasrozas_menu_v10',
@@ -1058,6 +1068,8 @@
       BACKPACK: 'lucia_lasrozas_backpack_v10',
       CENTER_TAGS: 'lucia_lasrozas_center_tags_v10'
     };
+
+    const FIREBASE_DB_PATH = 'lucia_hogar/estado';
 
     const state = {
       viewYear: 2026,
@@ -1074,8 +1086,45 @@
       centerTagsData: {},
       weatherHourly: null,
       weatherDaily: null,
-      weatherCurrent: null
+      weatherCurrent: null,
+      lastRemoteSignature: '',
+      pendingRemotePushTimer: null
     };
+
+    function setSyncStatus(mode, customText = '') {
+      const dot = document.getElementById('sync-status-dot');
+      const text = document.getElementById('sync-status-text');
+      const badge = document.getElementById('sync-status-badge');
+      if (!dot || !text || !badge) return;
+
+      const styles = {
+        synced: {
+          dotClass: 'bg-emerald-400',
+          badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40',
+          label: customText || 'Sync'
+        },
+        syncing: {
+          dotClass: 'bg-sky-400 animate-pulse',
+          badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-500/40',
+          label: customText || 'Subiendo...'
+        },
+        offline: {
+          dotClass: 'bg-amber-400',
+          badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-500/40',
+          label: customText || 'Local'
+        },
+        error: {
+          dotClass: 'bg-rose-400',
+          badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-500/40',
+          label: customText || 'Error sync'
+        }
+      };
+
+      const cfg = styles[mode] || styles.offline;
+      dot.className = `w-1.5 h-1.5 rounded-full ${cfg.dotClass}`;
+      text.textContent = cfg.label;
+      badge.className = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${cfg.badgeClass}`;
+    }
 
     function safeGetStorage(key) {
       try {
@@ -1103,6 +1152,25 @@
         }
       });
       return normalized;
+    }
+
+    function serializeStateForSync() {
+      return {
+        menuData: state.menuData || {},
+        tasksData: state.tasksData || {},
+        backpackData: state.backpackData || {},
+        centerTagsData: state.centerTagsData || {},
+        updatedAt: Date.now()
+      };
+    }
+
+    function computeStateContentSignature(payload) {
+      return JSON.stringify({
+        menuData: payload.menuData || {},
+        tasksData: payload.tasksData || {},
+        backpackData: payload.backpackData || {},
+        centerTagsData: payload.centerTagsData || {}
+      });
     }
 
     function loadFromStorage() {
@@ -1136,13 +1204,60 @@
       } catch (_) {
         state.centerTagsData = {};
       }
+
+      state.lastRemoteSignature = computeStateContentSignature(serializeStateForSync());
     }
 
-    function saveAllToStorage() {
+    function saveLocalOnly() {
       safeSetStorage(STORAGE_KEYS.MENU, JSON.stringify(state.menuData));
       safeSetStorage(STORAGE_KEYS.TASKS, JSON.stringify(state.tasksData));
       safeSetStorage(STORAGE_KEYS.BACKPACK, JSON.stringify(state.backpackData));
       safeSetStorage(STORAGE_KEYS.CENTER_TAGS, JSON.stringify(state.centerTagsData));
+    }
+
+    function saveAllToStorage() {
+      saveLocalOnly();
+      scheduleFirebasePush();
+    }
+
+    function applyRemoteSnapshot(remoteVal) {
+      if (!remoteVal || typeof remoteVal !== 'object') return;
+
+      const nextMenu = (remoteVal.menuData && typeof remoteVal.menuData === 'object')
+        ? remoteVal.menuData
+        : {};
+      const nextTasks = (remoteVal.tasksData && typeof remoteVal.tasksData === 'object')
+        ? remoteVal.tasksData
+        : {};
+      const nextBackpack = (remoteVal.backpackData && typeof remoteVal.backpackData === 'object')
+        ? remoteVal.backpackData
+        : {};
+      const nextTags = (remoteVal.centerTagsData && typeof remoteVal.centerTagsData === 'object')
+        ? normalizeTagsMap(remoteVal.centerTagsData)
+        : {};
+
+      const incomingSig = JSON.stringify({
+        menuData: nextMenu,
+        tasksData: nextTasks,
+        backpackData: nextBackpack,
+        centerTagsData: nextTags
+      });
+
+      if (incomingSig === state.lastRemoteSignature) {
+        setSyncStatus('synced');
+        return;
+      }
+
+      state.lastRemoteSignature = incomingSig;
+      state.menuData = nextMenu;
+      state.tasksData = nextTasks;
+      state.backpackData = nextBackpack;
+      state.centerTagsData = nextTags;
+
+      saveLocalOnly();
+      renderLuciaHeaderPanel();
+      renderCalendarGrid();
+      setSyncStatus('synced');
     }
 
     function formatIsoKey(year, monthZeroIdx, day) {
@@ -1495,7 +1610,6 @@
         tracking = false;
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
-        // Deslizar a la izquierda (dx < 0) -> mes siguiente; a la derecha (dx > 0) -> mes anterior
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.35) {
           changeMonth(dx < 0 ? 1 : -1);
         }
@@ -2612,6 +2726,102 @@
     } else {
       initDashboard();
     }
+  </script>
+
+  <!-- ================================================================= -->
+  <!-- 12. SINCRONIZACIÓN EN TIEMPO REAL CON FIREBASE (AUTH ANÓNIMA + RTDB) -->
+  <!-- ================================================================= -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCpt4-hJUkwS-g2bTSj-7F5DR6HMjJDiko",
+      authDomain: "luciacalendar-5a8a8.firebaseapp.com",
+      databaseURL: "https://luciacalendar-5a8a8-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luciacalendar-5a8a8",
+      storageBucket: "luciacalendar-5a8a8.firebasestorage.app",
+      messagingSenderId: "838816183280",
+      appId: "1:838816183280:web:5c968d5d9f6042c3f76335",
+      measurementId: "G-4MJQ1759PF"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const stateRef = ref(db, FIREBASE_DB_PATH);
+
+    let isAuthenticated = false;
+    let hasReceivedInitialRemote = false;
+
+    async function pushCurrentStateNow() {
+      if (!isAuthenticated) return;
+      const payload = serializeStateForSync();
+      const sig = computeStateContentSignature(payload);
+      if (sig === state.lastRemoteSignature && hasReceivedInitialRemote) {
+        setSyncStatus('synced');
+        return;
+      }
+
+      setSyncStatus('syncing');
+      try {
+        state.lastRemoteSignature = sig;
+        await set(stateRef, payload);
+        setSyncStatus('synced');
+      } catch (err) {
+        setSyncStatus('error', 'Sin nube');
+      }
+    }
+
+    window.scheduleFirebasePush = function scheduleFirebasePush() {
+      if (!isAuthenticated) {
+        setSyncStatus('offline', 'Local');
+        return;
+      }
+      setSyncStatus('syncing');
+      if (state.pendingRemotePushTimer) {
+        clearTimeout(state.pendingRemotePushTimer);
+      }
+      state.pendingRemotePushTimer = setTimeout(() => {
+        pushCurrentStateNow();
+      }, 220);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        isAuthenticated = true;
+        onValue(
+          stateRef,
+          (snapshot) => {
+            const remoteData = snapshot.val();
+            if (!hasReceivedInitialRemote) {
+              hasReceivedInitialRemote = true;
+              if (remoteData && typeof remoteData === 'object') {
+                applyRemoteSnapshot(remoteData);
+              } else {
+                // Primera vez en la nube: sube la caché local actual
+                pushCurrentStateNow();
+              }
+              return;
+            }
+            if (remoteData && typeof remoteData === 'object') {
+              applyRemoteSnapshot(remoteData);
+            }
+          },
+          () => {
+            setSyncStatus('error', 'Error reglas');
+          }
+        );
+      } else {
+        isAuthenticated = false;
+        setSyncStatus('offline', 'Local');
+      }
+    });
+
+    signInAnonymously(auth).catch(() => {
+      setSyncStatus('error', 'Auth off');
+    });
   </script>
 </body>
 </html>
