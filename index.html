@@ -4,11 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Panel Diario de Lucía · Las Rozas de Madrid</title>
-<!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com"></script>
-<!-- PDF.js para extracción de texto en menús PDF -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<!-- Fuente Inter -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -34,12 +31,25 @@ forest: {
 };
 </script>
 ​<style>
-html, body {
-min-height: 100%;
+*, *::before, *::after {
+box-sizing: border-box;
+}
+​html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+min-height: 100vh;
 font-family: 'Inter', system-ui, -apple-system, sans-serif;
 background-color: #e2e8f0;
 color: #0f172a;
 -webkit-tap-highlight-color: transparent;
+overflow-x: hidden;
+}
+​@media (min-width: 1024px) {
+html, body {
+height: 100vh;
+overflow: hidden;
+}
 }
 ​::-webkit-scrollbar {
 width: 5px;
@@ -55,8 +65,7 @@ border-radius: 9999px;
 ::-webkit-scrollbar-thumb:hover {
 background: #94a3b8;
 }
-​/* Relieve táctil tipo tecla para las celdas del calendario */
-.cal-tile {
+​.cal-tile {
 box-shadow:
 0 3px 0 0 rgba(15, 23, 42, 0.14),
 0 4px 8px -2px rgba(15, 23, 42, 0.08),
@@ -80,8 +89,7 @@ box-shadow:
 0 1px 0 0 rgba(15, 23, 42, 0.14),
 inset 0 2px 4px rgba(15, 23, 42, 0.08);
 }
-​/* Teclas amarillas en relieve para sábados y domingos */
-.cal-tile-weekend {
+​.cal-tile-weekend {
 box-shadow:
 0 3px 0 0 rgba(202, 138, 4, 0.38),
 0 4px 8px -2px rgba(202, 138, 4, 0.18),
@@ -93,8 +101,7 @@ box-shadow:
 0 6px 14px -2px rgba(43, 99, 68, 0.3),
 inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
 }
-​/* Animación de cámara entrando dentro del día como una ventana (restringida al calendario) */
-#calendar-grid {
+​#calendar-grid {
 perspective: 1100px;
 }
 ​@keyframes windowCameraEnter {
@@ -118,8 +125,7 @@ box-shadow: none;
 animation: windowCameraEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 transform-style: preserve-3d;
 }
-​/* Burbuja animada con apertura y cierre pausados */
-.bubble-modal-shell {
+​.bubble-modal-shell {
 position: fixed;
 z-index: 60;
 border-radius: 28px;
@@ -161,18 +167,18 @@ animation: pulse-mic 1.4s infinite;
 ​<!-- Cabecera meteorológica limpia de Las Rozas de Madrid -->
 <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-3 sm:p-3.5 shadow-md shrink-0">
 <div class="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-2">
-<div>
+<div class="min-w-0">
 <div class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
 Las Rozas de Madrid
 </div>
 <div id="madrid-clock" class="text-3xl sm:text-4xl font-black tracking-tight tabular-nums mt-0.5 text-white leading-none">
-08:00:00
+12:00:00
 </div>
 <div id="madrid-date" class="text-xs sm:text-sm font-medium text-slate-300 capitalize mt-1">
-Cargando fecha...
+Sábado, 28 de noviembre de 2026
 </div>
 </div>
-​<div class="text-right flex flex-col items-end">
+​<div class="text-right flex flex-col items-end shrink-0">
 <div class="flex items-center gap-2">
 <div id="weather-main-icon" class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-amber-400">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-full h-full">
@@ -181,14 +187,14 @@ Cargando fecha...
 </svg>
 </div>
 <div id="weather-main-temp" class="text-3xl sm:text-4xl font-extrabold tabular-nums leading-none">
-10°
+11°
 </div>
 </div>
 <div id="weather-main-desc" class="text-xs font-semibold text-sky-300 mt-1">
-Previsión · Cargando...
+Intervalos nubosos
 </div>
 <div id="weather-rain-badge" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
-💧 Lluvia máx: --%
+💧 Lluvia máx: 15%
 </div>
 </div>
 </div>
@@ -196,23 +202,23 @@ Previsión · Cargando...
 <div class="grid grid-cols-4 gap-1.5 my-2" id="weather-slots-container">
 <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1.5 text-center">
 <div class="text-[10px] font-bold text-slate-400">08:00 Despertar</div>
-<div class="text-sm font-extrabold mt-0.5">--°</div>
-<div class="text-[10px] text-sky-300">💧 --%</div>
+<div class="text-sm font-extrabold mt-0.5">8°</div>
+<div class="text-[10px] text-sky-300">💧 10%</div>
 </div>
 <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1.5 text-center">
 <div class="text-[10px] font-bold text-slate-400">09:00 Cole</div>
-<div class="text-sm font-extrabold mt-0.5">--°</div>
-<div class="text-[10px] text-sky-300">💧 --%</div>
+<div class="text-sm font-extrabold mt-0.5">9°</div>
+<div class="text-[10px] text-sky-300">💧 10%</div>
 </div>
 <div class="bg-slate-800/90 border border-amber-500/40 rounded-xl p-1.5 text-center">
 <div class="text-[10px] font-bold text-amber-300">11:00 Recreo</div>
-<div class="text-sm font-extrabold mt-0.5">--°</div>
-<div class="text-[10px] text-sky-300">💧 --%</div>
+<div class="text-sm font-extrabold mt-0.5">12°</div>
+<div class="text-[10px] text-sky-300">💧 15%</div>
 </div>
 <div class="bg-slate-800/90 border border-slate-700/70 rounded-xl p-1.5 text-center">
 <div class="text-[10px] font-bold text-slate-400">17:00 Salida</div>
-<div class="text-sm font-extrabold mt-0.5">--°</div>
-<div class="text-[10px] text-sky-300">💧 --%</div>
+<div class="text-sm font-extrabold mt-0.5">13°</div>
+<div class="text-[10px] text-sky-300">💧 15%</div>
 </div>
 </div>
 ​<!-- Recomendación de ropa -->
@@ -221,7 +227,7 @@ Previsión · Cargando...
 <div class="min-w-0">
 <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 leading-none">Qué ponerle a Lucía</div>
 <div id="clothing-advice" class="text-xs font-semibold text-white leading-snug mt-0.5">
-Calculando recomendación según temperatura y lluvia...
+Fresco a primera hora y agradable al sol: chaqueta entretiempo.
 </div>
 </div>
 </div>
@@ -239,7 +245,6 @@ L
 Lucía — Sábado, 28 de noviembre
 </h1>
 <div id="selected-day-schedule" class="text-xs font-bold text-forest-700 flex items-center gap-1.5 mt-0.5 flex-wrap">
-<!-- Estado de festivo / extraescolar / salida / eventos -->
 </div>
 </div>
 </div>
@@ -277,7 +282,6 @@ type="button"
 onclick="toggleBackpack()"
 class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition active:scale-95 flex items-center gap-1 shadow-xs cursor-pointer"
 >
-<!-- Estado dinámico -->
 </button>
 </div>
 <div id="xl-almuerzo" class="text-lg sm:text-xl font-black text-slate-900 mt-1.5 leading-tight">
@@ -313,7 +317,6 @@ class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer
 </button>
 </div>
 <div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-20 text-xs">
-<!-- Tareas dinámicas -->
 </div>
 </div>
 ​</div>
@@ -391,7 +394,6 @@ title="Copia de seguridad: exportar o importar datos"
 </div>
 ​<!-- Cuadrícula del calendario mensual -->
 <div id="calendar-grid" class="grid grid-cols-7 gap-2 flex-1 min-h-0 overflow-y-auto p-0.5">
-<!-- Celdas generadas por JavaScript -->
 </div>
 </section>
 ​</div>
@@ -430,17 +432,14 @@ title="Cerrar"
 ✕
 </button>
 </div>
-​<!-- Opciones cortas rápidas -->
-<div class="mt-3">
+​<div class="mt-3">
 <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
 1. Etiqueta corta (se ve en el calendario)
 </div>
 <div id="bubble-presets" class="flex flex-wrap gap-1.5">
-<!-- Botones generados por JS -->
 </div>
 </div>
-​<!-- Etiqueta corta y detalle extra (sin auto-focus para no abrir el teclado solo) -->
-<div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+​<div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
 <div>
 <label for="bubble-short-input" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
 Etiqueta breve
@@ -476,13 +475,11 @@ class="px-3.5 py-1.5 rounded-xl bg-forest-600 hover:bg-forest-700 active:scale-9
 + Añadir al día
 </button>
 </div>
-​<!-- Lista de etiquetas/eventos ya añadidos en este día -->
-<div class="mt-3 pt-2.5 border-t border-slate-200">
+​<div class="mt-3 pt-2.5 border-t border-slate-200">
 <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
 Añadidos en este día (toca para ver/editar detalle)
 </div>
 <div id="bubble-events-list" class="space-y-1.5 max-h-28 overflow-y-auto">
-<!-- Eventos dinámicos -->
 </div>
 </div>
 </div>
@@ -557,7 +554,6 @@ Añadir
 Escuchando... habla ahora en español.
 </div>
 ​<div id="modal-tasks-list" class="mt-3 space-y-2">
-<!-- Lista editable -->
 </div>
 </div>
 ​<div>
@@ -681,9 +677,6 @@ Restaurar copia
 </div>
 </div>
 ​<script>
-// -----------------------------------------------------------------------
-// 1. FESTIVOS NACIONALES, COMUNIDAD DE MADRID Y LAS ROZAS DE MADRID
-// -----------------------------------------------------------------------
 const HOLIDAYS_BY_ISO = {
 '2026-01-01': 'Año Nuevo (Festivo nacional)',
 '2026-01-06': 'Epifanía del Señor (Festivo nacional)',
@@ -700,7 +693,7 @@ const HOLIDAYS_BY_ISO = {
 '2026-12-07': 'Traslado Día de la Constitución',
 '2026-12-08': 'Inmaculada Concepción (Festivo nacional)',
 '2026-12-25': 'Natividad del Señor (Festivo nacional)',
-​'2027-01-01': 'Año Nuevo (Festivo nacional)',
+'2027-01-01': 'Año Nuevo (Festivo nacional)',
 '2027-01-06': 'Epifanía del Señor (Festivo nacional)',
 '2027-03-25': 'Jueves Santo (Comunidad de Madrid)',
 '2027-03-26': 'Viernes Santo (Festivo nacional)',
@@ -724,6 +717,11 @@ const HOLIDAYS_BY_ISO = {
 'Médico',
 'Viaje'
 ];
+​function formatIsoKey(year, monthZeroIdx, day) {
+const m = String(monthZeroIdx + 1).padStart(2, '0');
+const d = String(day).padStart(2, '0');
+return ${year}-${m}-${d};
+}
 ​function getHolidayName(year, monthZeroIdx, day) {
 const iso = formatIsoKey(year, monthZeroIdx, day);
 if (HOLIDAYS_BY_ISO[iso]) return HOLIDAYS_BY_ISO[iso];
@@ -744,10 +742,7 @@ const fixedHolidays = {
 };
 return fixedHolidays[mmdd] || null;
 }
-​// -----------------------------------------------------------------------
-// 2. PLATOS REALES DE CASA Y GENERADOR DE MENÚ (SIN ENSALADAS)
-// -----------------------------------------------------------------------
-const HOUSEHOLD_MEALS = {
+​const HOUSEHOLD_MEALS = {
 desayunosSuaves: [
 'Tostada aceite',
 'Tostada crema cacahuete o queso',
@@ -825,7 +820,7 @@ cenasPolloHuevoPure: [
 ];
 ​function sanitizeWithoutSalads(text) {
 if (!text) return '';
-return text.replace(/ensalada(s)?(\s+de)?(\s+\w+)?/gi, 'verdura cocida').trim();
+return String(text).replace(/ensalada(s)?(\s+de)?(\s+\w+)?/gi, 'verdura cocida').trim();
 }
 ​function generateBalancedDayMenu(dayNumber, isWeekend, schoolMealOverride, seedOffset = 0) {
 const idx = Math.abs(dayNumber + seedOffset) % SCHOOL_LUNCH_BASE.length;
@@ -847,12 +842,9 @@ const d = dPool[Math.abs(dayNumber + seedOffset) % dPool.length];
 if (coleHasProcessed || /medianoche|jamón|hamburguesa|fuet/.test(a.toLowerCase())) {
 m = (dayNumber % 2 === 0) ? 'Queso burgos y frutos secos' : 'Yogur y circulitos';
 }
-​let c = '';
-if (coleIsCarbHeavy) {
-c = HOUSEHOLD_MEALS.cenasPescadoVerdura[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPescadoVerdura.length];
-} else {
-c = HOUSEHOLD_MEALS.cenasPolloHuevoPure[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPolloHuevoPure.length];
-}
+​const c = coleIsCarbHeavy
+? HOUSEHOLD_MEALS.cenasPescadoVerdura[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPescadoVerdura.length]
+: HOUSEHOLD_MEALS.cenasPolloHuevoPure[Math.abs(dayNumber + seedOffset) % HOUSEHOLD_MEALS.cenasPolloHuevoPure.length];
 ​return {
 cole,
 d: sanitizeWithoutSalads(d),
@@ -874,14 +866,11 @@ map[iso] = generateBalancedDayMenu(d, isWeekend, null, monthZeroIdx * 7);
 });
 return map;
 }
-​// -----------------------------------------------------------------------
-// 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
-// -----------------------------------------------------------------------
-const STORAGE_KEYS = {
-MENU: 'lucia_lasrozas_menu_v8',
-TASKS: 'lucia_lasrozas_tasks_v8',
-BACKPACK: 'lucia_lasrozas_backpack_v8',
-DAY_EVENTS: 'lucia_lasrozas_day_events_v8'
+​const STORAGE_KEYS = {
+MENU: 'lucia_lasrozas_menu_v9',
+TASKS: 'lucia_lasrozas_tasks_v9',
+BACKPACK: 'lucia_lasrozas_backpack_v9',
+DAY_EVENTS: 'lucia_lasrozas_day_events_v9'
 };
 ​const state = {
 viewYear: 2026,
@@ -902,17 +891,17 @@ weatherCurrent: null
 };
 ​function safeGetStorage(key) {
 try {
-return localStorage.getItem(key);
+return window.localStorage ? window.localStorage.getItem(key) : null;
 } catch (_) {
 return null;
 }
 }
 ​function safeSetStorage(key, value) {
 try {
-localStorage.setItem(key, value);
-} catch (_) {
-// Ignorar si el entorno bloquea almacenamiento local
+if (window.localStorage) {
+window.localStorage.setItem(key, value);
 }
+} catch (_) {}
 }
 ​function normalizeDayEventsMap(rawObj) {
 const normalized = {};
@@ -971,11 +960,6 @@ safeSetStorage(STORAGE_KEYS.TASKS, JSON.stringify(state.tasksData));
 safeSetStorage(STORAGE_KEYS.BACKPACK, JSON.stringify(state.backpackData));
 safeSetStorage(STORAGE_KEYS.DAY_EVENTS, JSON.stringify(state.dayEventsData));
 }
-​function formatIsoKey(year, monthZeroIdx, day) {
-const m = String(monthZeroIdx + 1).padStart(2, '0');
-const d = String(day).padStart(2, '0');
-return ${year}-${m}-${d};
-}
 ​function getMenuForDate(year, monthZeroIdx, day) {
 const iso = formatIsoKey(year, monthZeroIdx, day);
 if (state.menuData[iso]) return state.menuData[iso];
@@ -983,10 +967,7 @@ if (state.menuData[day]) return state.menuData[day];
 const dow = new Date(year, monthZeroIdx, day, 12, 0, 0).getDay();
 return generateBalancedDayMenu(day, dow === 0 || dow === 6, null, monthZeroIdx * 5);
 }
-​// -----------------------------------------------------------------------
-// 4. HORA DE MADRID Y RUTINA DIARIA (RÍTMICA / FOAMI / SALIDA / FESTIVO)
-// -----------------------------------------------------------------------
-function getMadridNowParts() {
+​function getMadridNowParts() {
 try {
 const now = new Date();
 const fmt = new Intl.DateTimeFormat('en-CA', {
@@ -1002,12 +983,10 @@ hour12: false
 const parts = fmt.formatToParts(now);
 const map = {};
 parts.forEach(p => { map[p.type] = p.value; });
-return {
-year: parseInt(map.year, 10) || 2026,
-month: (parseInt(map.month, 10) || 11) - 1,
-day: parseInt(map.day, 10) || 28,
-isoDate: ${map.year}-${map.month}-${map.day}
-};
+const y = parseInt(map.year, 10) || 2026;
+const m = (parseInt(map.month, 10) || 11) - 1;
+const d = parseInt(map.day, 10) || 28;
+return { year: y, month: m, day: d, isoDate: formatIsoKey(y, m, d) };
 } catch (_) {
 const now = new Date();
 const y = now.getFullYear();
@@ -1094,10 +1073,7 @@ isHoliday: false,
 isWeekend: true
 };
 }
-​// -----------------------------------------------------------------------
-// 5. CALENDARIO MENSUAL (ETIQUETAS CORTAS CENTRADAS + BOTÓN "+")
-// -----------------------------------------------------------------------
-function renderCalendarGrid() {
+​function renderCalendarGrid() {
 const grid = document.getElementById('calendar-grid');
 const monthTitle = document.getElementById('calendar-month-title');
 if (!grid || !monthTitle) return;
@@ -1216,10 +1192,7 @@ renderCalendarGrid();
 const today = getMadridNowParts();
 selectCalendarDay(today.year, today.month, today.day);
 }
-​// -----------------------------------------------------------------------
-// 5B. BURBUJA LENTA SIN TECLADO AUTOMÁTICO + ETIQUETAS CORTAS
-// -----------------------------------------------------------------------
-function renderBubblePresets(currentShort) {
+​function renderBubblePresets(currentShort) {
 const container = document.getElementById('bubble-presets');
 if (!container) return;
 container.innerHTML = SHORT_TAG_PRESETS.map(preset => {
@@ -1424,10 +1397,7 @@ renderLuciaHeaderPanel();
 }
 });
 }
-​// -----------------------------------------------------------------------
-// 6. PANEL XL DE LUCÍA (FESTIVO + DETALLES DE ETIQUETAS AL SELECCIONAR)
-// -----------------------------------------------------------------------
-function renderLuciaHeaderPanel() {
+​function renderLuciaHeaderPanel() {
 const y = state.selectedYear;
 const m = state.selectedMonth;
 const d = state.selectedDay;
@@ -1492,10 +1462,7 @@ renderModalTasksList();
 }
 }
 }
-​// -----------------------------------------------------------------------
-// 7. METEOROLOGÍA LAS ROZAS DE MADRID (OPEN-METEO CON RESPALDO SEGURO)
-// -----------------------------------------------------------------------
-function decodeWeatherCode(code) {
+​function decodeWeatherCode(code) {
 if (code === 0) {
 return {
 label: 'Despejado',
@@ -1568,7 +1535,7 @@ const routine = getDayRoutineInfo(state.selectedYear, state.selectedMonth, state
 const exitHour = routine.exitHour;
 ​if (!state.weatherHourly || !Array.isArray(state.weatherHourly.time)) {
 const fallback = computeClothingAdvice(8, 12, 15, 1);
-document.getElementById('weather-main-temp').textContent = '10°';
+document.getElementById('weather-main-temp').textContent = '11°';
 document.getElementById('weather-main-desc').textContent = 'Intervalos nubosos';
 document.getElementById('weather-rain-badge').textContent = '💧 Lluvia máx: 15%';
 document.getElementById('clothing-emoji').textContent = fallback.emoji;
@@ -1615,7 +1582,7 @@ dailyRainMax
 ​let mainTemp = s11.temp;
 let mainCode = s11.code;
 let descPrefix = Día ${state.selectedDay};
-​if (isToday && state.weatherCurrent) {
+​if (isToday && state.weatherCurrent && typeof state.weatherCurrent.temperature_2m === 'number') {
 mainTemp = Math.round(state.weatherCurrent.temperature_2m);
 mainCode = state.weatherCurrent.weathercode;
 descPrefix = 'Actual';
@@ -1646,10 +1613,11 @@ document.getElementById('clothing-advice').textContent = advice.text;
 ​async function fetchLasRozasWeather() {
 const url = 'https://api.open-meteo.com/v1/forecast?latitude=40.4917&longitude=-3.8733&current=temperature_2m,weathercode,precipitation_probability&hourly=temperature_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&timezone=Europe%2FMadrid&forecast_days=16';
 try {
-const controller = new AbortController();
-const timer = setTimeout(() => controller.abort(), 5000);
-const res = await fetch(url, { signal: controller.signal });
-clearTimeout(timer);
+if (typeof fetch !== 'function') return;
+const controller = typeof AbortController === 'function' ? new AbortController() : null;
+const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error('Respuesta meteo no OK');
 const data = await res.json();
 state.weatherCurrent = data.current || null;
@@ -1660,10 +1628,7 @@ renderWeatherForSelectedDay();
 renderWeatherForSelectedDay();
 }
 }
-​// -----------------------------------------------------------------------
-// 8. ADJUNTAR MENÚ (.PDF / ARCHIVO / IMAGEN) Y PROCESAR CON REGLAS
-// -----------------------------------------------------------------------
-function triggerMenuFileUpload() {
+​function triggerMenuFileUpload() {
 const input = document.getElementById('menu-file-input');
 if (!input) return;
 input.value = '';
@@ -1755,10 +1720,7 @@ feedback.textContent = extractedLines.length > 0
 feedback.classList.remove('hidden');
 }
 }
-​// -----------------------------------------------------------------------
-// 9. EDICIÓN DE DÍA, TAREAS Y DICTADO POR VOZ (es-ES)
-// -----------------------------------------------------------------------
-let recognition = null;
+​let recognition = null;
 let isRecording = false;
 ​function initSpeechRecognition() {
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1915,10 +1877,7 @@ renderLuciaHeaderPanel();
 renderCalendarGrid();
 closeEditModal();
 }
-​// -----------------------------------------------------------------------
-// 10. COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR / RESTAURAR)
-// -----------------------------------------------------------------------
-function buildBackupPayload() {
+​function buildBackupPayload() {
 return {
 app: 'LuciaLasRozasDashboard',
 exportedAt: new Date().toISOString(),
@@ -2042,10 +2001,7 @@ return String(str)
 .replace(/>/g, '>')
 .replace(/"/g, '"');
 }
-​// -----------------------------------------------------------------------
-// 11. INICIALIZACIÓN GARANTIZADA DE AMBAS MITADES
-// -----------------------------------------------------------------------
-function initDashboard() {
+​function initDashboard() {
 loadFromStorage();
 initSpeechRecognition();
 ​const today = getMadridNowParts();
