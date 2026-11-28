@@ -82,8 +82,8 @@
     /* Relieve táctil tipo tecla para las celdas del calendario */
     .cal-tile {
       box-shadow:
-        0 3px 0 0 rgba(15, 23, 42, 0.14),
-        0 4px 8px -2px rgba(15, 23, 42, 0.08),
+        0 2px 0 0 rgba(15, 23, 42, 0.14),
+        0 3px 6px -2px rgba(15, 23, 42, 0.08),
         inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
       transition:
         transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
@@ -95,8 +95,8 @@
     .cal-tile:hover {
       transform: translateY(-1px);
       box-shadow:
-        0 4px 0 0 rgba(43, 99, 68, 0.22),
-        0 6px 12px -3px rgba(15, 23, 42, 0.12),
+        0 3px 0 0 rgba(43, 99, 68, 0.22),
+        0 5px 10px -3px rgba(15, 23, 42, 0.12),
         inset 0 1px 0 0 rgba(255, 255, 255, 0.96);
     }
 
@@ -110,8 +110,8 @@
     /* Teclas amarillas en relieve para sábados y domingos */
     .cal-tile-weekend {
       box-shadow:
-        0 3px 0 0 rgba(202, 138, 4, 0.38),
-        0 4px 8px -2px rgba(202, 138, 4, 0.18),
+        0 2px 0 0 rgba(202, 138, 4, 0.38),
+        0 3px 6px -2px rgba(202, 138, 4, 0.18),
         inset 0 1px 0 0 rgba(255, 251, 235, 0.96);
     }
 
@@ -120,14 +120,14 @@
       border-color: #16a34a !important;
       box-shadow:
         0 0 0 2px rgba(22, 163, 74, 0.45),
-        0 3px 0 0 rgba(21, 128, 61, 0.45),
+        0 2px 0 0 rgba(21, 128, 61, 0.45),
         inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
     }
 
     .cal-tile-selected {
       box-shadow:
-        0 3px 0 0 #2b6344,
-        0 6px 14px -2px rgba(43, 99, 68, 0.3),
+        0 2px 0 0 #2b6344,
+        0 5px 12px -2px rgba(43, 99, 68, 0.3),
         inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
     }
 
@@ -205,23 +205,32 @@
         transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    @keyframes pulse-mic {
+    /* Parpadeo evidente del micrófono rojo cuando está activo */
+    @keyframes blink-mic-strong {
       0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+        opacity: 1;
+        transform: scale(1.06);
+        background-color: #dc2626;
+        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.55), 0 0 14px rgba(239, 68, 68, 0.9);
       }
       50% {
-        transform: scale(1.04);
-        box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+        opacity: 0.35;
+        transform: scale(0.95);
+        background-color: #991b1b;
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
       }
     }
 
     .mic-recording {
-      animation: pulse-mic 1.4s infinite;
+      animation: blink-mic-strong 0.65s infinite;
     }
 
-    /* Panel superior deslizable táctil */
+    /* Panel superior y calendario deslizables táctiles */
     #weather-swipe-card {
+      touch-action: pan-y;
+    }
+
+    #calendar-swipe-zone {
       touch-action: pan-y;
     }
   </style>
@@ -256,7 +265,7 @@
           </div>
 
           <!-- Centro: Letrero HOY en grande, verde y con relieve cuando el día seleccionado es hoy -->
-          <div class="col-span-4 flex items-center justify-center min-h-[54px]">
+          <div class="col-span-4 flex items-center justify-center min-h-[52px]">
             <div
               id="weather-center-hoy"
               class="hoy-banner-emboss text-3xl sm:text-4xl font-black leading-none select-none hidden"
@@ -323,44 +332,38 @@
       </div>
 
       <!-- Tarjeta XL de Lucía para el día seleccionado -->
-      <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 sm:p-3.5 shadow-md flex flex-col justify-between overflow-y-auto relative">
+      <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 sm:p-3 shadow-md flex flex-col justify-between overflow-y-auto relative">
 
-        <!-- Cabecera: Lucía arriba, fecha centrada sin guion, y botón Editar a la derecha -->
-        <div class="pb-1.5 border-b border-slate-200 shrink-0">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-forest-600 text-white font-black text-base shadow-sm shrink-0">
-                L
-              </span>
-              <span class="text-sm sm:text-base font-black text-slate-900">Lucía</span>
-            </div>
-
-            <button
-              id="btn-card-edit"
-              type="button"
-              onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 shadow-xs transition cursor-pointer shrink-0"
-              title="Editar comidas y tareas del día (incluye voz)"
-            >
-              <span>✏️</span>
-              <span>Editar</span>
-            </button>
+        <!-- Fila superior: Lucía + Fecha + estado en pequeñito al mismo nivel + botón Editar -->
+        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 shrink-0">
+          <div class="flex items-center gap-2 min-w-0 flex-wrap">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-forest-600 text-white font-black text-sm shadow-sm shrink-0">
+              L
+            </span>
+            <span class="text-sm sm:text-base font-black text-slate-900 shrink-0">Lucía</span>
+            <h1 id="selected-day-date-inline" class="text-sm sm:text-base font-black text-slate-900 capitalize">
+              sábado 28 de noviembre
+            </h1>
+            <span id="selected-day-routine-badge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border leading-none">
+              <!-- Estado en pequeñito -->
+            </span>
           </div>
 
-          <!-- Fecha bien centrada sin guion -->
-          <h1 id="selected-day-date-centered" class="text-center text-base sm:text-xl font-black text-slate-900 capitalize mt-0.5">
-            sábado 28 de noviembre
-          </h1>
-
-          <!-- Rutina / Festivo y explicación detallada de etiquetas o eventos del día -->
-          <div id="selected-day-events-detail" class="mt-1.5 flex flex-col gap-1">
-            <!-- Generado dinámicamente -->
-          </div>
+          <button
+            id="btn-card-edit"
+            type="button"
+            onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-forest-50 hover:bg-forest-100 active:scale-95 text-forest-800 font-bold text-xs border border-forest-200 shadow-xs transition cursor-pointer shrink-0"
+            title="Editar comidas y tareas del día (incluye voz)"
+          >
+            <span>✏️</span>
+            <span>Editar</span>
+          </button>
         </div>
 
-        <!-- Desayuno y Almuerzo Recreo -->
+        <!-- Desayuno y Almuerzo Recreo (en grande y con Mochila) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 my-1.5 shrink-0">
-          <div class="bg-amber-50/75 rounded-xl p-2.5 border border-amber-200/90 flex flex-col justify-between">
+          <div class="bg-amber-50/75 rounded-xl p-2 border border-amber-200/90 flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/75 px-2 py-0.5 rounded-full">
                 ☀️ Desayuno
@@ -371,7 +374,7 @@
             </div>
           </div>
 
-          <div class="bg-sky-50/75 rounded-xl p-2.5 border border-sky-200/90 flex flex-col justify-between">
+          <div class="bg-sky-50/75 rounded-xl p-2 border border-sky-200/90 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 bg-sky-200/75 px-2 py-0.5 rounded-full">
                 🎒 Almuerzo (11:00)
@@ -407,20 +410,26 @@
           </div>
         </div>
 
-        <!-- Tareas y Notas del Día -->
-        <div class="bg-forest-50/70 rounded-xl p-2 border border-forest-200/80 mt-1 flex-1 min-h-[58px] flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas y Notas</span>
-            <button
-              type="button"
-              onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
-              class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
-            >
-              + Añadir tarea
-            </button>
+        <!-- Debajo: Eventos / Etiquetas detalladas y Tareas y Notas -->
+        <div class="space-y-1.5 mt-1 flex-1 min-h-0 flex flex-col justify-between">
+          <div id="selected-day-events-detail" class="space-y-1 shrink-0">
+            <!-- Eventos / etiquetas detallados -->
           </div>
-          <div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-24 text-xs">
-            <!-- Tareas dinámicas -->
+
+          <div class="bg-forest-50/70 rounded-xl p-2 border border-forest-200/80 flex-1 min-h-[52px] flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas y Notas</span>
+              <button
+                type="button"
+                onclick="openEditModal(state.selectedYear, state.selectedMonth, state.selectedDay, false)"
+                class="text-[11px] font-extrabold text-forest-700 hover:underline cursor-pointer"
+              >
+                + Añadir tarea
+              </button>
+            </div>
+            <div id="xl-tasks-list" class="space-y-1 overflow-y-auto max-h-20 text-xs">
+              <!-- Tareas dinámicas -->
+            </div>
           </div>
         </div>
 
@@ -430,10 +439,13 @@
     <!-- ================================================================= -->
     <!-- COLUMNA DERECHA (50%): CALENDARIO MENSUAL + ADJUNTAR MENÚ + COPIA  -->
     <!-- ================================================================= -->
-    <section class="lg:col-span-6 bg-white rounded-2xl p-2.5 sm:p-3.5 shadow-md border border-slate-200 flex flex-col min-h-0">
+    <section
+      id="calendar-swipe-zone"
+      class="lg:col-span-6 bg-white rounded-2xl p-2 sm:p-3 shadow-md border border-slate-200 flex flex-col min-h-0"
+    >
 
       <!-- Barra superior del calendario, adjuntar menú y copia de seguridad -->
-      <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-slate-200 shrink-0">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1 mb-1 border-b border-slate-200 shrink-0">
         <div class="flex items-center gap-1">
           <button
             type="button"
@@ -443,8 +455,8 @@
           >
             ◀
           </button>
-          <h2 id="calendar-month-title" class="text-sm sm:text-base font-black text-slate-900 min-w-[140px] text-center capitalize">
-            Noviembre 2026
+          <h2 id="calendar-month-title" class="text-sm sm:text-base font-black text-slate-900 min-w-[130px] text-center lowercase">
+            noviembre/26
           </h2>
           <button
             type="button"
@@ -493,7 +505,7 @@
       </div>
 
       <!-- Cabecera días de la semana -->
-      <div class="grid grid-cols-7 gap-1.5 mb-1 text-center shrink-0">
+      <div class="grid grid-cols-7 gap-1 mb-1 text-center shrink-0">
         <div class="py-0.5 rounded-lg bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Lun</div>
         <div class="py-0.5 rounded-lg bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mar</div>
         <div class="py-0.5 rounded-lg bg-slate-100 text-[10px] font-extrabold text-slate-700 uppercase">Mié</div>
@@ -503,8 +515,8 @@
         <div class="py-0.5 rounded-lg bg-amber-200/90 text-[10px] font-extrabold text-amber-950 uppercase">Dom</div>
       </div>
 
-      <!-- Cuadrícula del calendario mensual -->
-      <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 flex-1 min-h-0 overflow-y-auto p-0.5">
+      <!-- Cuadrícula del calendario mensual: auto-filas para encajar sin scroll vertical en tablet apaisada -->
+      <div id="calendar-grid" class="grid grid-cols-7 auto-rows-fr gap-1 flex-1 min-h-0 p-0.5">
         <!-- Celdas generadas por JavaScript -->
       </div>
     </section>
@@ -568,7 +580,7 @@
           </div>
         </div>
 
-        <!-- Texto libre + micrófono para dictar evento por voz -->
+        <!-- Texto libre + micrófono: escribe el texto para que tú pulses Añadir -->
         <div class="mt-3">
           <label for="bubble-custom-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
             Escribe o dicta un evento detallado
@@ -577,7 +589,7 @@
             <input
               id="bubble-custom-input"
               type="text"
-              maxlength="60"
+              maxlength="70"
               placeholder="Ej. Cumpleaños Jorge, Excursión a La Pedriza..."
               class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-forest-600 focus:bg-white"
               onkeydown="if(event.key==='Enter') addCustomBubbleTag()"
@@ -586,8 +598,8 @@
               id="btn-bubble-voice"
               type="button"
               onclick="toggleBubbleVoiceRecognition()"
-              class="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
-              title="Dictar evento por voz en español"
+              class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+              title="Dictar texto por voz (luego pulsa Añadir)"
               aria-label="Dictar evento por voz"
             >
               <span>🎤</span>
@@ -600,8 +612,8 @@
               Añadir
             </button>
           </div>
-          <div id="bubble-voice-status" class="text-xs font-semibold text-rose-600 mt-1 hidden">
-            Escuchando evento...
+          <div id="bubble-voice-status" class="text-xs font-bold text-rose-600 mt-1 hidden">
+            Micrófono encendido: habla ahora...
           </div>
         </div>
       </div>
@@ -662,7 +674,7 @@
               id="btn-voice-dictate"
               type="button"
               onclick="toggleVoiceRecognition()"
-              class="px-3.5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+              class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
               title="Dictar por voz en español"
             >
               <span id="mic-icon">🎤</span>
@@ -1042,10 +1054,10 @@
     // 3. ESTADO GLOBAL Y PERSISTENCIA SEGURA EN LOCALSTORAGE
     // -----------------------------------------------------------------------
     const STORAGE_KEYS = {
-      MENU: 'lucia_lasrozas_menu_v8',
-      TASKS: 'lucia_lasrozas_tasks_v8',
-      BACKPACK: 'lucia_lasrozas_backpack_v8',
-      CENTER_TAGS: 'lucia_lasrozas_center_tags_v8'
+      MENU: 'lucia_lasrozas_menu_v9',
+      TASKS: 'lucia_lasrozas_tasks_v9',
+      BACKPACK: 'lucia_lasrozas_backpack_v9',
+      CENTER_TAGS: 'lucia_lasrozas_center_tags_v9'
     };
 
     const state = {
@@ -1060,7 +1072,7 @@
       menuData: {},
       tasksData: {},
       backpackData: {},
-      centerTagsData: {}, // { 'YYYY-MM-DD': ['Cumpleaños Jorge', 'Excursión a La Pedriza'] }
+      centerTagsData: {},
       weatherHourly: null,
       weatherDaily: null,
       weatherCurrent: null
@@ -1096,7 +1108,7 @@
 
     function loadFromStorage() {
       try {
-        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v7');
+        const rawMenu = safeGetStorage(STORAGE_KEYS.MENU) || safeGetStorage('lucia_lasrozas_menu_v8');
         state.menuData = rawMenu ? JSON.parse(rawMenu) : buildInitialMenuMap();
         if (!state.menuData || typeof state.menuData !== 'object') state.menuData = buildInitialMenuMap();
       } catch (_) {
@@ -1104,7 +1116,7 @@
       }
 
       try {
-        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v7');
+        const rawTasks = safeGetStorage(STORAGE_KEYS.TASKS) || safeGetStorage('lucia_lasrozas_tasks_v8');
         state.tasksData = rawTasks ? JSON.parse(rawTasks) : {};
         if (!state.tasksData || typeof state.tasksData !== 'object') state.tasksData = {};
       } catch (_) {
@@ -1112,7 +1124,7 @@
       }
 
       try {
-        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v7');
+        const rawBackpack = safeGetStorage(STORAGE_KEYS.BACKPACK) || safeGetStorage('lucia_lasrozas_backpack_v8');
         state.backpackData = rawBackpack ? JSON.parse(rawBackpack) : {};
         if (!state.backpackData || typeof state.backpackData !== 'object') state.backpackData = {};
       } catch (_) {
@@ -1120,7 +1132,7 @@
       }
 
       try {
-        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v7');
+        const rawTags = safeGetStorage(STORAGE_KEYS.CENTER_TAGS) || safeGetStorage('lucia_lasrozas_center_tags_v8');
         state.centerTagsData = rawTags ? normalizeTagsMap(JSON.parse(rawTags)) : {};
       } catch (_) {
         state.centerTagsData = {};
@@ -1169,6 +1181,12 @@
         timeZone: 'UTC',
         ...options
       }).format(utcNoon);
+    }
+
+    function formatMonthSlashTwoDigitYear(year, monthZeroIdx) {
+      const monthName = formatSpanishDateLabel(year, monthZeroIdx, 1, { month: 'long' }).toLowerCase();
+      const twoDigitYear = String(year).slice(-2);
+      return `${monthName}/${twoDigitYear}`;
     }
 
     function getMadridNowParts() {
@@ -1289,7 +1307,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5. CALENDARIO MENSUAL (SOLO DÍA, ESTRELLA B/N O ILUMINADA, FESTIVOS, EXTRAESCOLARES, BORDE VERDE EN HOY)
+    // 5. CALENDARIO MENSUAL (FORMATO NOVIEMBRE/26, SIN SCROLL VERTICAL EN TABLET, ESTRELLA B/N O ILUMINADA)
     // -----------------------------------------------------------------------
     function renderCalendarGrid() {
       const grid = document.getElementById('calendar-grid');
@@ -1299,10 +1317,7 @@
       const year = state.viewYear;
       const month = state.viewMonth;
 
-      monthTitle.textContent = formatSpanishDateLabel(year, month, 1, {
-        month: 'long',
-        year: 'numeric'
-      });
+      monthTitle.textContent = formatMonthSlashTwoDigitYear(year, month);
 
       const firstWeekdayDow = getDayOfWeekMadrid(year, month, 1);
       const startWeekdayIndex = (firstWeekdayDow + 6) % 7;
@@ -1313,7 +1328,7 @@
 
       for (let emptyIdx = 0; emptyIdx < startWeekdayIndex; emptyIdx++) {
         cellsHtml.push(
-          `<div class="rounded-xl bg-slate-50/70 border border-dashed border-slate-200/80 min-h-[64px]"></div>`
+          `<div class="rounded-xl bg-slate-50/70 border border-dashed border-slate-200/80 min-h-0"></div>`
         );
       }
 
@@ -1344,40 +1359,37 @@
 
         const linesHtml = routine.calendarLines.map(line => {
           if (line === 'Festivo') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-600 text-white leading-none">Festivo</span>`;
+            return `<span class="inline-block px-1 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white leading-none">Festivo</span>`;
           }
           if (line === 'Rítmica') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-purple-100 text-purple-800 leading-none">Rítmica</span>`;
+            return `<span class="inline-block px-1 py-0.5 rounded text-[9px] font-extrabold bg-purple-100 text-purple-800 leading-none">Rítmica</span>`;
           }
           if (line === 'Foami') {
-            return `<span class="inline-block px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-pink-100 text-pink-800 leading-none">Foami</span>`;
+            return `<span class="inline-block px-1 py-0.5 rounded text-[9px] font-extrabold bg-pink-100 text-pink-800 leading-none">Foami</span>`;
           }
           return `<span class="text-[9px] font-bold text-slate-600 tabular-nums leading-none">${escapeHtml(line)}</span>`;
         }).join('');
 
-        // Estrella: vacía en blanco y negro si no hay eventos; iluminada con color si hay algún evento
         const starClass = hasTags ? 'star-lit' : 'star-empty';
 
         cellsHtml.push(`
           <div
             data-cal-iso="${iso}"
             onclick="selectCalendarDay(${year}, ${month}, ${day})"
-            class="cal-tile ${tileBg} ${todayBorderClass} ${selectedRing} ${zoomClass} rounded-xl border p-1.5 min-h-[64px] flex flex-col justify-between items-stretch text-left cursor-pointer relative"
+            class="cal-tile ${tileBg} ${todayBorderClass} ${selectedRing} ${zoomClass} rounded-xl border p-1 min-h-0 flex flex-col justify-between items-stretch text-left cursor-pointer relative overflow-hidden"
           >
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-xs sm:text-sm font-black tabular-nums ${isToday ? 'text-emerald-700' : ''}">${day}</span>
+            <div class="flex items-center justify-between gap-0.5">
+              <span class="text-xs sm:text-sm font-black tabular-nums leading-none ${isToday ? 'text-emerald-700' : ''}">${day}</span>
               <button
                 type="button"
                 onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
-                class="w-5 h-5 rounded-md border font-black text-[11px] leading-none flex items-center justify-center transition cursor-pointer ${starClass}"
+                class="w-4 h-4 sm:w-5 sm:h-5 rounded-md border font-black text-[10px] sm:text-[11px] leading-none flex items-center justify-center transition cursor-pointer shrink-0 ${starClass}"
                 title="${hasTags ? 'Eventos añadidos (tocar para gestionar)' : 'Sin eventos (tocar para añadir)'}"
                 aria-label="Eventos y etiquetas del día ${day}"
               >★</button>
             </div>
 
-            <div class="flex-1"></div>
-
-            <div class="flex flex-wrap items-center gap-1 mt-0.5">
+            <div class="flex flex-wrap items-center gap-0.5">
               ${linesHtml}
             </div>
           </div>
@@ -1419,7 +1431,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5B. GESTO DESLIZAR (SWIPE) EN BLOQUE SUPERIOR PARA CAMBIAR DE DÍA
+    // 5B. GESTO DESLIZAR EN BLOQUE SUPERIOR (DÍA) Y EN CALENDARIO (MES)
     // -----------------------------------------------------------------------
     function initWeatherSwipeGesture() {
       const card = document.getElementById('weather-swipe-card');
@@ -1464,8 +1476,52 @@
       });
     }
 
+    function initCalendarMonthSwipeGesture() {
+      const zone = document.getElementById('calendar-swipe-zone');
+      if (!zone) return;
+
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+
+      zone.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+
+      zone.addEventListener('touchend', (e) => {
+        if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        // Deslizar a la izquierda (dx < 0) -> mes siguiente; a la derecha (dx > 0) -> mes anterior
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          changeMonth(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+
+      let pointerDown = false;
+      zone.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        startX = e.clientX;
+        startY = e.clientY;
+        pointerDown = true;
+      });
+      zone.addEventListener('pointerup', (e) => {
+        if (!pointerDown || e.pointerType === 'touch') return;
+        pointerDown = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          changeMonth(dx < 0 ? 1 : -1);
+        }
+      });
+    }
+
     // -----------------------------------------------------------------------
-    // 5C. BURBUJA EXPANSIVA: VARIOS ELEMENTOS, VOZ Y SIN TECLADO AUTOMÁTICO
+    // 5C. BURBUJA EXPANSIVA: VARIOS ELEMENTOS, VOZ (ESCRIBE TEXTO) Y SIN TECLADO AUTOMÁTICO
     // -----------------------------------------------------------------------
     let bubbleRecognition = null;
     let isBubbleRecording = false;
@@ -1487,7 +1543,7 @@
           if (btn) btn.classList.add('mic-recording');
           if (status) {
             status.classList.remove('hidden');
-            status.textContent = '🎙️ Dicta el evento o cumpleaños ahora...';
+            status.textContent = '🎙️ Micrófono activo: habla ahora y pulsa Añadir.';
           }
         };
 
@@ -1495,9 +1551,12 @@
           const transcript = event && event.results && event.results[0] && event.results[0][0]
             ? event.results[0][0].transcript
             : '';
-          if (transcript && transcript.trim() && state.bubbleTarget) {
+          if (transcript && transcript.trim()) {
             const clean = transcript.trim().charAt(0).toUpperCase() + transcript.trim().slice(1);
-            addTagToBubbleTarget(clean);
+            const input = document.getElementById('bubble-custom-input');
+            if (input) {
+              input.value = clean;
+            }
           }
         };
 
@@ -1725,7 +1784,7 @@
 
         setTimeout(() => {
           content.classList.remove('opacity-0');
-          // Sin input.focus() para evitar que se abra el teclado automáticamente en la tablet
+          // Sin input.focus() para no abrir el teclado automáticamente en la tablet
         }, 120);
       });
     }
@@ -1765,7 +1824,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. PANEL XL DE LUCÍA (FECHA CENTRADA SIN GUION + EXPLICACIÓN DETALLADA DE EVENTOS)
+    // 6. PANEL XL DE LUCÍA (FECHA ARRIBA CON LUCÍA + RUTINA PEQUEÑA + EVENTOS ABAJO)
     // -----------------------------------------------------------------------
     function renderLuciaHeaderPanel() {
       const y = state.selectedYear;
@@ -1773,29 +1832,26 @@
       const d = state.selectedDay;
       const isoKey = formatIsoKey(y, m, d);
 
-      const dateCenteredEl = document.getElementById('selected-day-date-centered');
+      const dateInlineEl = document.getElementById('selected-day-date-inline');
+      const routineBadgeEl = document.getElementById('selected-day-routine-badge');
       const eventsDetailEl = document.getElementById('selected-day-events-detail');
-      if (!dateCenteredEl || !eventsDetailEl) return;
+      if (!dateInlineEl || !routineBadgeEl || !eventsDetailEl) return;
 
       const weekdayName = formatSpanishDateLabel(y, m, d, { weekday: 'long' });
       const monthName = formatSpanishDateLabel(y, m, d, { month: 'long' });
 
-      dateCenteredEl.textContent = `${weekdayName} ${d} de ${monthName}`;
+      dateInlineEl.textContent = `${weekdayName} ${d} de ${monthName}`;
 
       const routine = getDayRoutineInfo(y, m, d);
+      routineBadgeEl.className = `px-2 py-0.5 rounded-md text-[10px] font-extrabold border leading-none ${routine.badgeClass}`;
+      routineBadgeEl.textContent = routine.activity;
+
       const dayTags = getDayTags(isoKey);
-
-      const routineBadgeHtml = `
-        <div class="flex items-center justify-center">
-          <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold border ${routine.badgeClass}">${escapeHtml(routine.activity)}</span>
-        </div>
-      `;
-
-      const tagsDetailHtml = dayTags.length > 0
+      eventsDetailEl.innerHTML = dayTags.length > 0
         ? `
-          <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5 space-y-1">
+          <div class="bg-amber-50 border border-amber-300 rounded-xl px-2.5 py-1.5 space-y-1">
             ${dayTags.map(tag => `
-              <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950 leading-snug">
                 <span class="text-amber-600 shrink-0">★</span>
                 <span>${escapeHtml(tag)}</span>
               </div>
@@ -1803,8 +1859,6 @@
           </div>
         `
         : '';
-
-      eventsDetailEl.innerHTML = `${routineBadgeHtml}${tagsDetailHtml}`;
 
       const menu = getMenuForDate(y, m, d);
       document.getElementById('xl-desayuno').textContent = menu.d || '--';
@@ -2536,6 +2590,7 @@
       initSpeechRecognition();
       initBubbleSpeechRecognition();
       initWeatherSwipeGesture();
+      initCalendarMonthSwipeGesture();
 
       const today = getMadridNowParts();
       state.viewYear = today.year;
