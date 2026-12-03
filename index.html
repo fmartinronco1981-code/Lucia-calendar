@@ -341,7 +341,7 @@
         </div>
       </div>
 
-      <!-- Tarjeta XL de Lucía para el día seleccionado: flujo natural con scroll limpio para que Tareas y Notas nunca se corten -->
+      <!-- Tarjeta XL de Lucía para el día seleccionado: flujo natural con scroll limpio -->
       <div class="flex-1 min-h-0 bg-white border-2 border-forest-600/30 rounded-2xl p-2.5 shadow-md flex flex-col gap-1.5 overflow-y-auto relative">
 
         <!-- Fila superior: Lucía + Fecha + estado en pequeñito al mismo nivel + botón Editar -->
@@ -420,12 +420,7 @@
           </div>
         </div>
 
-        <!-- Eventos / Etiquetas detalladas -->
-        <div id="selected-day-events-detail" class="space-y-1 shrink-0">
-          <!-- Eventos / etiquetas detallados -->
-        </div>
-
-        <!-- Tareas y Notas: nunca se recortan al hacer scroll -->
+        <!-- Tareas y Notas -->
         <div class="bg-forest-50/70 rounded-xl p-2 border border-forest-200/80 shrink-0">
           <div class="flex items-center justify-between mb-1">
             <span class="font-extrabold text-forest-800 uppercase text-[10px] tracking-wider">📌 Tareas y Notas</span>
@@ -439,6 +434,23 @@
           </div>
           <div id="xl-tasks-list" class="space-y-1 text-xs">
             <!-- Tareas dinámicas -->
+          </div>
+        </div>
+
+        <!-- Sección inferior: Detalles (eventos, citas, cumpleaños del día seleccionado) -->
+        <div id="selected-day-details-box" class="bg-amber-50/85 rounded-xl p-2 border border-amber-300/90 shrink-0">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="font-extrabold text-amber-950 uppercase text-[10px] tracking-wider">★ Detalles</span>
+            <button
+              type="button"
+              onclick="openBubbleForDay(state.selectedYear, state.selectedMonth, state.selectedDay, this)"
+              class="text-[11px] font-extrabold text-amber-900 hover:underline cursor-pointer"
+            >
+              + Evento / cita / cumple
+            </button>
+          </div>
+          <div id="selected-day-events-detail" class="space-y-1">
+            <!-- Detalles dinámicos -->
           </div>
         </div>
 
@@ -556,7 +568,7 @@
               Día seleccionado
             </div>
             <h3 id="bubble-title" class="text-base sm:text-lg font-black text-slate-900">
-              Eventos y etiquetas del día
+              Detalles · Eventos, citas y cumpleaños
             </h3>
           </div>
           <button
@@ -572,7 +584,7 @@
         <!-- Elementos ya añadidos en este día -->
         <div class="mt-3">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-            Añadidos en este día
+            Detalles guardados en este día
           </div>
           <div id="bubble-active-tags" class="flex flex-wrap gap-1.5 min-h-[28px]">
             <!-- Chips activos generados por JS -->
@@ -592,14 +604,14 @@
         <!-- Texto libre + micrófono: escribe el texto para que tú pulses Añadir -->
         <div class="mt-3">
           <label for="bubble-custom-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-            Escribe o dicta un evento detallado
+            Escribe o dicta un evento, cita o cumpleaños
           </label>
           <div class="flex gap-1.5">
             <input
               id="bubble-custom-input"
               type="text"
               maxlength="70"
-              placeholder="Ej. Cumpleaños Jorge, Excursión a La Pedriza..."
+              placeholder="Ej. Cumpleaños Jorge, Cita pediatra 17:30..."
               class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-forest-600 focus:bg-white"
               onkeydown="if(event.key==='Enter') addCustomBubbleTag()"
             />
@@ -1421,7 +1433,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5. CALENDARIO MENSUAL (FORMATO NOVIEMBRE/26, SIN SCROLL VERTICAL EN TABLET, ESTRELLA B/N O ILUMINADA)
+    // 5. CALENDARIO MENSUAL (CLIC EN DÍA MUESTRA DETALLES Y ABRE BURBUJA SI HAY DETALLES)
     // -----------------------------------------------------------------------
     function renderCalendarGrid() {
       const grid = document.getElementById('calendar-grid');
@@ -1455,7 +1467,8 @@
         );
         const isToday = (iso === todayParts.isoDate);
         const routine = getDayRoutineInfo(year, month, day);
-        const hasTags = getDayTags(iso).length > 0;
+        const dayTags = getDayTags(iso);
+        const hasTags = dayTags.length > 0;
         const shouldZoom = (state.lastZoomedIso === iso);
 
         let tileBg = 'bg-white border-slate-200 text-slate-900';
@@ -1484,12 +1497,16 @@
           return `<span class="text-[9px] font-bold text-slate-600 tabular-nums leading-none">${escapeHtml(line)}</span>`;
         }).join('');
 
+        const previewHtml = hasTags
+          ? `<div class="text-[9px] font-extrabold text-amber-950 bg-amber-200/80 rounded px-1 py-0.5 truncate leading-tight">${escapeHtml(dayTags[0])}</div>`
+          : '';
+
         const starClass = hasTags ? 'star-lit' : 'star-empty';
 
         cellsHtml.push(`
           <div
             data-cal-iso="${iso}"
-            onclick="selectCalendarDay(${year}, ${month}, ${day})"
+            onclick="selectCalendarDay(${year}, ${month}, ${day}, true, this)"
             class="cal-tile ${tileBg} ${todayBorderClass} ${selectedRing} ${zoomClass} rounded-xl border p-1 min-h-0 flex flex-col justify-between items-stretch text-left cursor-pointer relative overflow-hidden"
           >
             <div class="flex items-center justify-between gap-0.5">
@@ -1498,13 +1515,16 @@
                 type="button"
                 onclick="event.stopPropagation(); openBubbleForDay(${year}, ${month}, ${day}, this)"
                 class="w-4 h-4 sm:w-5 sm:h-5 rounded-md border font-black text-[10px] sm:text-[11px] leading-none flex items-center justify-center transition cursor-pointer shrink-0 ${starClass}"
-                title="${hasTags ? 'Eventos añadidos (tocar para gestionar)' : 'Sin eventos (tocar para añadir)'}"
-                aria-label="Eventos y etiquetas del día ${day}"
+                title="${hasTags ? 'Detalles guardados (tocar para ver o editar)' : 'Sin detalles (tocar para añadir evento, cita o cumple)'}"
+                aria-label="Detalles del día ${day}"
               >★</button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-0.5">
-              ${linesHtml}
+            <div class="space-y-0.5 min-w-0">
+              ${previewHtml}
+              <div class="flex flex-wrap items-center gap-0.5">
+                ${linesHtml}
+              </div>
             </div>
           </div>
         `);
@@ -1514,22 +1534,32 @@
       state.lastZoomedIso = null;
     }
 
-    function selectCalendarDay(year, monthZeroIdx, day) {
+    function selectCalendarDay(year, monthZeroIdx, day, openBubbleIfHasDetails = false, triggerEl = null) {
+      const iso = formatIsoKey(year, monthZeroIdx, day);
       state.selectedYear = year;
       state.selectedMonth = monthZeroIdx;
       state.selectedDay = day;
       state.viewYear = year;
       state.viewMonth = monthZeroIdx;
-      state.lastZoomedIso = formatIsoKey(year, monthZeroIdx, day);
+      state.lastZoomedIso = iso;
 
       renderCalendarGrid();
       renderLuciaHeaderPanel();
       renderWeatherForSelectedDay();
+
+      const detailsBox = document.getElementById('selected-day-details-box');
+      if (detailsBox) {
+        detailsBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      if (openBubbleIfHasDetails && getDayTags(iso).length > 0) {
+        openBubbleForDay(year, monthZeroIdx, day, triggerEl);
+      }
     }
 
     function stepSelectedDay(deltaDays) {
       const nextUtc = new Date(Date.UTC(state.selectedYear, state.selectedMonth, state.selectedDay + deltaDays, 12, 0, 0));
-      selectCalendarDay(nextUtc.getUTCFullYear(), nextUtc.getUTCMonth(), nextUtc.getUTCDate());
+      selectCalendarDay(nextUtc.getUTCFullYear(), nextUtc.getUTCMonth(), nextUtc.getUTCDate(), false, null);
     }
 
     function changeMonth(delta) {
@@ -1541,7 +1571,7 @@
 
     function goToToday() {
       const today = getMadridNowParts();
-      selectCalendarDay(today.year, today.month, today.day);
+      selectCalendarDay(today.year, today.month, today.day, false, null);
     }
 
     // -----------------------------------------------------------------------
@@ -1719,7 +1749,7 @@
       const tags = getDayTags(iso);
 
       if (tags.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-400 italic">Ningún elemento añadido todavía.</span>`;
+        container.innerHTML = `<span class="text-xs text-slate-400 italic">Ningún evento, cita o cumpleaños añadido todavía.</span>`;
         return;
       }
 
@@ -1842,12 +1872,14 @@
         height: 80
       };
 
-      state.selectedYear = year;
-      state.selectedMonth = monthZeroIdx;
-      state.selectedDay = day;
-      renderCalendarGrid();
-      renderLuciaHeaderPanel();
-      renderWeatherForSelectedDay();
+      if (state.selectedYear !== year || state.selectedMonth !== monthZeroIdx || state.selectedDay !== day) {
+        state.selectedYear = year;
+        state.selectedMonth = monthZeroIdx;
+        state.selectedDay = day;
+        renderCalendarGrid();
+        renderLuciaHeaderPanel();
+        renderWeatherForSelectedDay();
+      }
 
       state.bubbleTarget = { year, month: monthZeroIdx, day, iso, rect };
 
@@ -1936,7 +1968,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 6. PANEL XL DE LUCÍA (FECHA ARRIBA CON LUCÍA + RUTINA PEQUEÑA + EVENTOS Y TAREAS ABAJO)
+    // 6. PANEL XL DE LUCÍA (DETALLES ABAJO CON EVENTOS, CITAS Y CUMPLEAÑOS)
     // -----------------------------------------------------------------------
     function renderLuciaHeaderPanel() {
       const y = state.selectedYear;
@@ -1959,18 +1991,28 @@
       routineBadgeEl.textContent = routine.activity;
 
       const dayTags = getDayTags(isoKey);
-      eventsDetailEl.innerHTML = dayTags.length > 0
-        ? `
-          <div class="bg-amber-50 border border-amber-300 rounded-xl px-2.5 py-1.5 space-y-1">
-            ${dayTags.map(tag => `
-              <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950 leading-snug">
-                <span class="text-amber-600 shrink-0">★</span>
-                <span>${escapeHtml(tag)}</span>
-              </div>
-            `).join('')}
+      if (dayTags.length === 0) {
+        eventsDetailEl.innerHTML = `<div class="text-slate-400 italic text-xs">Sin eventos, citas ni cumpleaños en este día.</div>`;
+      } else {
+        eventsDetailEl.innerHTML = dayTags.map((tag, idx) => `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-1 border border-amber-200">
+            <button
+              type="button"
+              onclick="openBubbleForDay(${y}, ${m}, ${d}, this)"
+              class="flex items-center gap-1.5 text-xs font-extrabold text-amber-950 leading-snug text-left flex-1 min-w-0 cursor-pointer"
+            >
+              <span class="text-amber-600 shrink-0">★</span>
+              <span class="break-words">${escapeHtml(tag)}</span>
+            </button>
+            <button
+              type="button"
+              onclick="deleteDayTagFromPanel('${isoKey}', ${idx})"
+              class="text-xs text-rose-500 hover:text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer shrink-0"
+              title="Quitar detalle"
+            >✕</button>
           </div>
-        `
-        : '';
+        `).join('');
+      }
 
       const menu = getMenuForDate(y, m, d);
       document.getElementById('xl-desayuno').textContent = menu.d || '--';
@@ -2009,6 +2051,25 @@
             </button>
           </div>
         `).join('');
+      }
+    }
+
+    function deleteDayTagFromPanel(isoKey, index) {
+      const current = [...getDayTags(isoKey)];
+      if (index >= 0 && index < current.length) {
+        current.splice(index, 1);
+        if (current.length > 0) {
+          state.centerTagsData[isoKey] = current;
+        } else {
+          delete state.centerTagsData[isoKey];
+        }
+        saveAllToStorage();
+        renderLuciaHeaderPanel();
+        renderCalendarGrid();
+        if (state.bubbleTarget && state.bubbleTarget.iso === isoKey) {
+          renderBubbleActiveTags(isoKey);
+          renderBubblePresets(isoKey);
+        }
       }
     }
 
